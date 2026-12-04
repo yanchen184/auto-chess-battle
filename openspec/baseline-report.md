@@ -1,0 +1,105 @@
+# 自走棋現況基線
+
+程式基準 `96f279a`，驗證日期 2026-12-05。產品程式碼沒有修改。
+
+**目前不能完成雙人對戰：第二位玩家加入就失敗。線上網址是 404，全新安裝後也無法建置。**
+
+## 來源與部署
+
+| 項目 | 結果 |
+|---|---|
+| 歸屬 | `yanchen184/auto-chess-battle`（private），main 為 `96f279a`（2025-04-08） |
+| 線上網址 | README 的 `https://yanchen184.github.io/auto-chess-battle/` 回傳 404 |
+| 最後部署紀錄 | `gh-pages` 的 `a1d3bfa`，訊息標示來自 `96f279a`；沒有 Actions 執行紀錄 |
+| 部署內容 | CSS 與中文字串和重建結果相同，JS 檔不同；不能確認是同一份產物 |
+| 後端與資料庫 | Firebase `j70717-3800e`，使用 Firestore、Realtime Database 與匿名登入 |
+
+其他查過的位置：`auto-chess-battle-v2` 的 GitHub Pages、上述 Firebase 專案的兩個預設網址、`html.yanchen.app` 的 `auto-chess-battle` 與 `auto-chess`、同名的 Vercel 與 Netlify 網址都是 404；同名的 Cloudflare Pages 網址連不上。
+
+無法確認：
+- 正式 Firebase 的規則、索引與資料。
+- 是否還有其他部署位置。
+- 哪個版本是要保留的正式版；本基線以 main 為準。
+
+## 規則與版本差異
+
+| 版本 | 內容 |
+|---|---|
+| main `96f279a` | v0.2.3；5×5 棋盤、3 名角色、選牌後結算 |
+| `origin/fix-resources` | 只比 main 多 favicon 與 logo，未合併 |
+| `auto-chess-battle-v2` `ceec4f5` | 已封存；8×8 棋盤的畫面框架，沒有卡牌邏輯與對戰服務 |
+| `auto-chess-battle-fixed`、`auto-chess-battle-eslint-fixed` | 已封存的空 repo |
+
+main 內有三套規則實作。畫面實際使用 `src/services/gameService.js` 與 `src/models/{cards,characters}.js`。
+
+README 與現況不符：
+- 寫「對戰配對系統」已完成，實際上加入失敗。
+- 寫抽 10 張，實際是 8、8、9 張。
+- 寫選 3 張，實際 1～3 張都可以。
+- 寫攻擊卡有 3×3 範圍，實際範圍依卡牌而異。
+
+## 驗證結果
+
+| 驗證 | 結果 |
+|---|---|
+| 自動測試 | ✅ 39／39 通過，其中 24 項是缺口測試 |
+| 瀏覽器：建立遊戲 | ✅ 顯示「等待對手加入...」 |
+| 瀏覽器：第二人加入 | ❌ `invalid key`，停在選角頁 |
+| `npm ci` | ❌ 鎖檔與 `package.json` 不同步 |
+| `npm install` 後 `npm run build` | ❌ TypeScript 7.0.2 不相容；改用 4.9.5 可以建置 |
+| `npm audit --omit=dev`（在副本產生完整鎖檔後） | ❌ 43 個：1 嚴重、23 高、10 中、9 低 |
+| OpenSpec strict validation | ✅ 4／4 通過 |
+
+名稱含「缺口」的測試斷言目前的錯誤行為；通過代表錯誤仍在，修正後要改寫。
+
+主要缺口（完整清單在各份 spec）：
+1. 加入對局與確認選牌都會失敗（ONLINE-G1、G2）。
+2. 即使補上第二位玩家，回合仍會因棋盤遺失或規則拒絕而失敗（ONLINE-G3～G5）。
+3. 任何人都能改寫別人的對局（ONLINE-G6）。
+
+## 重跑
+
+需要 Java 21 與 Firebase CLI。在 Git Bash 執行：
+
+```sh
+npm install --no-save --no-package-lock --no-audit --no-fund typescript@4.9.5
+export CI=true
+firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only firestore,database "npx react-scripts test --watchAll=false --verbose"
+npm run build
+npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
+```
+
+沒有啟動模擬器時，9 項連線測試會略過。
+
+## 安全操作
+
+- `npm start` 會連正式 Firebase；建立或加入遊戲會寫入正式資料。測試請用上面的模擬器指令。
+- 推送或合併到 main、執行 `npm run deploy` 或 `firebase deploy` 都會發佈。
+- 本次只寫入本機模擬器，沒有部署，也沒有寫入正式資料。
+
+本次未附資料庫截圖，原因：模擬器在測試後即關閉，資料由測試直接讀回比對。
+
+## 跨遊戲教訓
+
+| 原則 | 本專案證據 | 其他遊戲 |
+|---|---|---|
+| 從玩家入口測到終局 | 建立成功，第二人加入就失敗 | 記憶翻牌、西洋棋、黑白棋 |
+| 部署成功不等於網站可用 | `gh-pages` 有檔案，網址是 404 | 永恆山谷、情書、記憶翻牌、詐賭巫師、西洋棋、黑白棋 |
+| 提交完整鎖檔 | 全新安裝取得不相容的 TypeScript | 黑白棋 |
+| 同一規則只留一份 | 有三套規則實作 | 西洋棋、情書、永恆山谷 |
+| 合法性不能只靠畫面擋 | 結算接受魔力不足與其他角色的卡 | 西洋棋 |
+| 測試前確認連到哪個資料庫 | `npm start` 直接連正式環境 | 永恆山谷、海鹽與紙、情書、西洋棋 |
+| 用真正的資料庫行為測試 | 空棋盤與 `invalid key` 在模擬器上才會出現 | 未比對 |
+
+## 未驗
+
+- 正式環境的登入、對局與資料。
+- 從畫面玩到終局：第二人無法加入。
+- Node 16 的部署流程。
+- Firefox、Safari 與實體手機。
+
+## 待決
+
+1. 確認 main 是否為要保留的正式版。
+2. 決定網站是否重新上線，以及部署位置。
+3. 決定規則以說明或程式為準：抽牌數、前進方向、平手、魔力回復。
