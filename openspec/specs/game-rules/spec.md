@@ -28,12 +28,22 @@
 - **WHEN** 終點在棋盤外或已有人
 - **THEN** 移動無效
 
+#### Scenario: 不能走進對手所在格（ROUND-13，原 ROUND-G4）
+- **WHEN** 先手的移動終點是後手目前所在格
+- **THEN** 移動無效、不扣魔力，雙方不重疊
+
+規則來源：README 沒寫重疊；三份程式（`src/services/gameService.js` 的 `isValidMove`、舊程式 `src/firebase/gameService.js` 的 `executeMovementCard`「檢查目標位置是否已被佔用」、`src/utils/gameLogic.js` 的 `calculateMovement`）都拒絕移到有人的格子。原缺陷是結算時先手移動當下棋盤上還沒放後手。
+
 #### Scenario: 冰霜新星（RULE-05）
 - **WHEN** 分別在中央與角落施放
 - **THEN** 影響 8 格與 3 格
 
 ### Requirement: 回合結算
-系統 SHALL 先處理移動再處理攻擊，並扣除魔力與生命。
+系統 SHALL 先處理移動再處理攻擊，並扣除魔力與生命。移動依座位順序逐張處理（玩家 1 的移動卡全部處理完，再處理玩家 2），每張都以當下棋盤檢查終點。
+
+#### Scenario: 移動順序（ROUND-14）
+- **WHEN** 雙方都要走進同一格
+- **THEN** 玩家 1 先到，玩家 2 的移動無效
 
 #### Scenario: 移動後攻擊（ROUND-01）
 - **WHEN** 玩家同時選了移動卡與攻擊卡
@@ -52,7 +62,9 @@
 - **THEN** 顯示需要兩名玩家的錯誤
 
 ### Requirement: 勝負
-一方生命歸零時，系統 SHALL 結束對局並記錄另一方獲勝。
+一方生命歸零時，系統 SHALL 結束對局並記錄另一方獲勝；雙方同時歸零時對局結束為平手，`winner` 為 null。
+
+規則來源：README 只寫「當一方玩家生命值歸零時，遊戲結束，另一方獲勝」。平手取自舊程式 `src/firebase/gameService.js` `finishTurn`：存活人數 ≤ 1 時結束，`winner = alivePlayerIds[0] || null`。
 
 #### Scenario: 判定勝者（RULE-06）
 - **WHEN** 只有一方生命歸零
@@ -61,6 +73,10 @@
 #### Scenario: 攻擊造成終局（ROUND-03）
 - **WHEN** 攻擊使對手生命歸零
 - **THEN** 對局狀態為已結束，勝者為攻擊者
+
+#### Scenario: 同時歸零（RULE-10、ROUND-15、ONLINE-21，原 RULE-G5）
+- **WHEN** 同一回合雙方生命都歸零
+- **THEN** 對局結束、沒有勝者；Realtime Database 不寫 `winner`，Firestore `games` 與 `game_history` 的 `winner` 為 null；畫面顯示「平手！」；管理頁勝率不計入
 
 ### Requirement: 朝向
 玩家 1（座位 1，左側）SHALL 面向右（+x），玩家 2（座位 2，右側）面向左（−x）。前進、後退沿 x 軸；左、右沿 y 軸（y 向下增加，面向右時左手邊是 −y）。攻擊卡 3×3 圖形的中心是自己所在格，第 0 列是面向的前方一格，第 0 欄是左手邊。
@@ -97,11 +113,16 @@
 - **THEN** 勝者魔力仍依規則回復
 
 ### Requirement: 缺口：攻擊距離與說明不符
-說明為「前方兩格」的卡 SHALL 目前只涵蓋自己所在格與前方一格。
+說明為「前方兩格」的毒襲 SHALL 目前只涵蓋自己所在格與前方一格。
 
 #### Scenario: 攻擊距離少一格（RULE-G4）
-- **WHEN** 使用說明為「前方兩格」的直線斬擊
-- **THEN** 其中一格是自己所在格
+- **WHEN** 使用毒襲（說明「對前方兩格造成傷害」，圖形 `[[0,1,0],[0,1,0],[0,0,0]]`）
+- **THEN** 打到前方一格與自己所在格
+
+未修正原因（規則未知）：
+- 冰霜新星「周圍所有格子」、刀扇的圖形中心是 0，表示 3×3 中心是自己所在格；這種擺法下 3×3 圖形最遠只到前方一格，畫不出「前方兩格」。
+- 舊程式 `src/utils/gameLogic.js` 把圖形整體前推一格，毒襲會變成前方一、二格，但猛擊、火球、背刺「正前方一格」會變成前方兩格，冰霜新星不含身邊。兩種擺法都無法讓全部卡牌說明成立。
+- 同樣中心為 1 的還有直線斬擊（「正前方直線」）、閃電鏈（「直線」，含身後一格）、隕石術（含左右與自己所在列）。要改成說明的距離，需決定圖形格式或改卡牌資料，原始設計文件未找到。
 
 ### Requirement: 出牌條件檢查
 `src/services/roundEngine.js` 的出牌檢查 SHALL 拒絕不合法的出牌；`submitCards` 在寫入前、`executeRound` 在雙方都確認後才結算。結算不改動傳入的對局資料。
@@ -126,31 +147,26 @@
 - **WHEN** 結算回合
 - **THEN** 傳入的對局資料不變
 
-### Requirement: 缺口：重疊、平手與抽牌數
-目前系統 SHALL 允許玩家重疊、沒有平手，抽牌數也少於說明。
-
-#### Scenario: 玩家重疊（ROUND-G4）
-- **WHEN** 先手移動到後手所在格
-- **THEN** 兩人重疊，後手的攻擊打不到先手
-
-#### Scenario: 同時歸零（RULE-G5）
-- **WHEN** 雙方生命同時歸零
-- **THEN** 排序在後的玩家獲勝
+### Requirement: 缺口：抽牌數
+說明寫每回合抽 10 張；卡池 SHALL 目前只有 8、8、9 張，抽牌等於拿到整個卡池。
 
 #### Scenario: 抽牌數不足（RULE-G1）
 - **WHEN** 依說明抽 10 張
 - **THEN** 戰士、法師、盜賊分別只有 8、8、9 張
 
+未修正原因（規則未知）：README 從第一個 commit `b0a6c60` 起就寫「抽取10張」；`src/models/characters.js` 與舊的 `src/models/character.js` 卡池都是 8／8／9，git 歷史沒有更大的卡池。要補到 10 張得新增或分配卡牌（`move_left_2`、`move_right_2` 有定義但不在任何卡池），屬遊戲設計決定；改說明則是改規則。
+
 ## Evidence and limits
 
 | 條件 | 證據 | 狀態 |
 |---|---|---|
-| RULE-01～09 | `src/__tests__/gameRules.test.js` | 通過 |
-| ROUND-01～12 | `src/__tests__/roundResolution.test.js` | 通過 |
+| RULE-01～10 | `src/__tests__/gameRules.test.js` | 通過 |
+| ROUND-01～15 | `src/__tests__/roundResolution.test.js` | 通過 |
+| RULE-10（原 G5） | `gameRules.test.js`、`roundResolution.test.js` ROUND-15、`onlineMatch.emulator.test.js` ONLINE-21、`playerFlow.test.js` FLOW-13 | 通過 |
 | 原 ROUND-G3 | `src/__tests__/onlineMatch.emulator.test.js` ONLINE-17 | 通過 |
 | 自然對局到終局（朝向、魔力回復） | ONLINE-10、ONLINE-20；瀏覽器 `openspec/evidence/natural-match/` | 通過 |
-| RULE-G1、G4、G5、ROUND-G4 | 同上兩個檔案 | 缺口已重現 |
+| RULE-G1、G4 | `src/__tests__/gameRules.test.js` | 缺口已重現（規則未知，未改） |
 
-- 讀碼得出、未實測：移動 2 格時只檢查終點；「毒襲」的前方兩格也包含自己所在格。
+- 讀碼得出、未實測：移動 2 格時只檢查終點。
 - 卡牌上的方向箭頭仍是 ⬆️⬇️⬅️➡️，沒有依玩家面向轉；說明文字是相對方向，與結算一致。
 - 朝向、攻擊圖形擺法與魔力上限是依舊程式與卡牌說明推定，原始設計文件未找到；若尊上另有規則，以尊上為準。

@@ -73,16 +73,14 @@ export const calculateAttackEffect = (boardState, playerPosition, card, playerNu
   return affectedPositions;
 };
 
+// 雙方同時歸零為平手（winner 為 null），依 src/firebase/gameService.js finishTurn
 export const checkGameOver = (players) => {
   if (!players) return { isOver: false, winner: null };
   const playerIds = Object.keys(players);
   if (playerIds.length !== 2) return { isOver: false, winner: null };
-  for (const playerId of playerIds) {
-    if (players[playerId].health <= 0) {
-      return { isOver: true, winner: playerIds.find((id) => id !== playerId) };
-    }
-  }
-  return { isOver: false, winner: null };
+  const alive = playerIds.filter((id) => players[id].health > 0);
+  if (alive.length === 2) return { isOver: false, winner: null };
+  return { isOver: true, winner: alive[0] ?? null };
 };
 
 // 檢查一位玩家這回合的出牌：1～3 張、不重複、都在角色卡池內、魔力總和不超過目前魔力。
@@ -134,21 +132,25 @@ export const resolveRound = (gameData, selections, now = Date.now()) => {
 
   const cardsOf = (playerId) => (selections[playerId] || []).map(getCardById).filter(Boolean);
   const boardState = initBoardState();
+  playerIds.forEach((playerId) => {
+    const { x, y } = players[playerId].position;
+    boardState[y][x] = { playerId, entityType: 'player' };
+  });
   const moves = [];
 
-  // 先處理移動
+  // 先處理移動，依座位順序；不能走進有人的格子
   for (const playerId of playerIds) {
     const player = players[playerId];
     for (const card of cardsOf(playerId).filter((c) => c.type === 'movement')) {
       const newPosition = calculateNewPosition(player.position, card, seatOf(playerId));
       if (newPosition && isValidMove(boardState, player.position, card, seatOf(playerId))) {
         moves.push({ type: 'move', playerId, cardId: card.id, from: player.position, to: newPosition, timestamp: now });
+        boardState[player.position.y][player.position.x] = { playerId: null, entityType: null };
+        boardState[newPosition.y][newPosition.x] = { playerId, entityType: 'player' };
         player.position = newPosition;
         player.mana = Math.max(0, player.mana - card.manaCost);
       }
     }
-    const { x, y } = player.position;
-    boardState[y][x] = { playerId, entityType: 'player' };
   }
 
   // 再以移動後的位置處理攻擊

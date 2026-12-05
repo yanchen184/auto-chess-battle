@@ -182,6 +182,26 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
     await expect(set(ref(realtimeDb, `games/${game.id}/status`), 'ready')).rejects.toThrow(RTDB_DENIED);
   });
 
+  test('ONLINE-21 自然打到雙方同時歸零：兩個資料庫都記為平手（原 RULE-G5）', async () => {
+    const game = await startedGame();
+    await playRound(game.id, ['move_forward_1'], ['move_forward_1']);
+    // 甲走到 (2,2)；乙用隕石、火球、閃電鏈打前方 (2,2)，共 110
+    let live = await playRound(game.id, ['move_forward_1'], ['attack_meteor', 'attack_fireball', 'attack_lightning']);
+    expect(live.players[ids.alice]).toMatchObject({ position: { x: 2, y: 2 }, health: 10, mana: 80 });
+    expect(live.players[ids.bob]).toMatchObject({ health: 80, mana: 70 });
+
+    // 甲猛擊、直線斬擊、橫掃共 95；乙火球、閃電鏈共 65
+    live = await playRound(game.id, ['attack_bash', 'attack_straight_line', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
+    expect(live).toMatchObject({ status: 'finished', currentRound: 3 });
+    expect(live.winner ?? null).toBeNull();
+    expect(live.players[ids.alice].health).toBe(0);
+    expect(live.players[ids.bob].health).toBe(0);
+    expect(await readDoc(game.id)).toMatchObject({ status: 'finished', winner: null });
+    const history = await getDocs(query(collection(db, 'game_history'), where('gameId', '==', game.id)));
+    expect(history.docs.map((d) => d.data().winner)).toEqual([null]);
+    await expect(executeRound(game.id)).rejects.toThrow(ROUND_CLOSED);
+  });
+
   test('ONLINE-11 斷線重連：讀得到對手已準備，讀不到對手出牌；自己的出牌還在', async () => {
     const game = await startedGame();
     await as('bob');

@@ -95,9 +95,13 @@ describe('移動與攻擊範圍', () => {
     expect(bash).toEqual([expect.objectContaining({ x: 2, y: 2, hit: true })]);
   });
 
-  test('RULE-G4 缺口：直線斬擊寫前方兩格，其中一格是自己所在格', () => {
-    expect(hits('attack_straight_line', 1).sort()).toEqual(['2,2', '3,2']);
-    expect(hits('attack_straight_line', 2).sort()).toEqual(['1,2', '2,2']);
+  test('RULE-G4 缺口：毒襲說明寫前方兩格，3×3 圖形中心是自己，只涵蓋自己所在格與前方一格', () => {
+    expect(getCardById('attack_poison_strike').description).toBe('對前方兩格造成傷害');
+    expect(hits('attack_poison_strike', 1).sort()).toEqual(['2,2', '3,2']);
+    expect(hits('attack_poison_strike', 2).sort()).toEqual(['1,2', '2,2']);
+    // 冰霜新星「周圍所有格子」與刀扇的圖形中心為 0，表示中心是自己所在格
+    expect(getCardById('attack_frost_nova').pattern[1][1]).toBe(0);
+    expect(getCardById('attack_fan_of_knives').pattern[1][1]).toBe(0);
   });
 });
 
@@ -110,7 +114,8 @@ describe('勝負', () => {
     expect(checkGameOver({ a: { health: 1 }, b: { health: 5 } }).isOver).toBe(false);
   });
 
-  test('RULE-G5 缺口：同時歸零沒有平手，排序在後的玩家獲勝', () => {
-    expect(checkGameOver({ a: { health: 0 }, b: { health: 0 } }).winner).toBe('b');
+  test('RULE-10 雙方同時歸零為平手，沒有勝者（原 RULE-G5）', () => {
+    expect(checkGameOver({ a: { health: 0 }, b: { health: 0 } })).toEqual({ isOver: true, winner: null });
+    expect(checkGameOver({ b: { health: 0 }, a: { health: 0 } })).toEqual({ isOver: true, winner: null });
   });
 });

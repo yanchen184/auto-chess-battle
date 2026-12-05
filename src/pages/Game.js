@@ -165,6 +165,8 @@ const ModalContent = styled.div`
   width: 90%;
 `;
 
+const DRAW_MESSAGE = '雙方同時倒下，平手！';
+
 const WinnerTitle = styled.h2`
   font-size: 2rem;
   margin-bottom: 20px;
@@ -407,6 +409,9 @@ const Game = () => {
         const gameOverStatus = checkGameOver(gameState.players);
         if (gameOverStatus.isOver) {
           const winner = gameState.players[gameOverStatus.winner];
+          if (!winner) {
+            return { message: DRAW_MESSAGE, color: '#aaaaaa' };
+          }
           if (gameOverStatus.winner === currentPlayer.id) {
             return { message: '恭喜你贏得了遊戲！', color: '#37b24d' };
           } else {
@@ -442,21 +447,24 @@ const Game = () => {
     
     const winner = gameState.players[gameOverStatus.winner];
     const isCurrentPlayerWinner = gameOverStatus.winner === currentPlayer?.id;
+    let title = '平手！';
+    let summary = DRAW_MESSAGE;
+    if (winner) {
+      title = isCurrentPlayerWinner ? '勝利！' : '失敗！';
+      summary = isCurrentPlayerWinner ? '恭喜你贏得了遊戲！' : `${winner.name} 贏得了遊戲！`;
+    }
     
     return (
       <GameOverModal>
         <ModalContent>
-          <WinnerTitle color={winner.characterData?.color}>
-            {isCurrentPlayerWinner ? '勝利！' : '失敗！'}
+          <WinnerTitle color={winner?.characterData?.color}>
+            {title}
           </WinnerTitle>
           
-          <WinnerAvatar>{winner.characterData?.avatar}</WinnerAvatar>
+          {winner && <WinnerAvatar>{winner.characterData?.avatar}</WinnerAvatar>}
           
           <div style={{ marginBottom: '20px' }}>
-            {isCurrentPlayerWinner ? 
-              '恭喜你贏得了遊戲！' : 
-              `${winner.name} 贏得了遊戲！`
-            }
+            {summary}
           </div>
           
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>

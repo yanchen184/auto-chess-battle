@@ -1,5 +1,29 @@
 # 自走棋現況基線
 
+## 2026-12-06 平手、佔格與剩餘缺口查證
+
+**RULE-G5（平手）、ROUND-G4（走進對手所在格）已修正；FLOW-G4 證明魔力回復後到不了；RULE-G1、G4 查無規則來源，保留並附證據。兩人在模擬器從開局自然打到平手。未部署。**
+
+| 缺口 | 處理 | 依據 |
+|---|---|---|
+| RULE-G5 | 雙方同時歸零 → `finished`、`winner` 為 null，畫面顯示「平手！」 | 舊程式 `src/firebase/gameService.js` `finishTurn` 的 `alivePlayerIds[0] \|\| null` |
+| ROUND-G4 | 不能走進有人的格子，移動依座位順序 | 根因：`resolveRound` 移動前棋盤沒放玩家；舊程式三處移動實作都拒絕有人的格子 |
+| FLOW-G4 | 未加「跳過回合」 | 回合結束魔力至少回復初始一半（40／60／50），各角色最便宜的卡 10；跳過回合查無來源，伺服器要求出 1～3 張 |
+| RULE-G1 | 保留：卡池 8／8／9 張、手牌顯示整個卡池 | README 自 `b0a6c60` 寫「抽取10張」；`characters.js` 與舊 `character.js` 歷來都是 8／8／9；`move_left_2`／`move_right_2` 有定義但沒放進卡池。補卡或改說明要尊上決定 |
+| RULE-G4 | 保留：毒襲說明「前方兩格」，實際只打前方一格與自己左右 | 冰霜新星、飛刀扇的中心格是 0，證明中心是自己；3×3 圖形碰不到前方第二格；舊程式往前推一格會讓「正前方一格」的卡打錯；沒有設計文件 |
+
+| 驗證 | 結果 |
+|---|---|
+| `CI=true npm test` | ✅ 43／43 |
+| `CI=true npm run test:emulator` | ✅ 64／64；新增 ONLINE-21：callable 自然打 3 回合到雙方歸零，兩個資料庫都記平手，之後 `executeRound` 被拒 |
+| `CI=true PUBLIC_URL=. npm run build`、`node --check functions/index.js`、OpenSpec strict validation | ✅ |
+| 瀏覽器：桌面 Alice（戰士）對 375×812 Bob（法師） | ✅ 第 1 回合雙方前進到 (1,2)、(3,2)；第 2 回合 Alice 前進到 (2,2)，Bob 隕石＋火球＋閃電鏈（Alice 10／120）；第 3 回合 Alice 猛擊＋直線斬擊＋橫掃、Bob 火球＋閃電鏈，雙方 0，兩邊都顯示「平手！」；`evidence/draw-match/01～07` |
+| 資料庫 | ✅ 見下圖：RTDB `finished`、回合 3、無 `winner`、雙方生命 0；Firestore `games.winner` null；`game_history` 1 筆 winner null |
+
+![平手對局後的資料庫查詢](evidence/draw-match/08-db-evidence.png)
+
+仍是缺口：RULE-G1、G4（規則待尊上決定）；卡牌箭頭圖示沒有依面向轉向。
+
 ## 2026-12-06 朝向與魔力回復
 
 **前進改為朝向對手、攻擊與前進同方向、每回合回復一半初始魔力；兩人在模擬器從開局自然打到終局，沒有以管理員身分改資料。RULE-G2、G3、ROUND-G6 已修正。未部署。**
@@ -29,7 +53,7 @@ README 只寫「5x5棋盤，玩家從棋盤兩側開始」，沒有朝向與魔�
 
 ![自然對局後的資料庫查詢](evidence/natural-match/09-db-evidence.png)
 
-仍是缺口：RULE-G1、G4、G5、ROUND-G4、FLOW-G4（未改）；卡牌箭頭圖示沒有依面向轉向。
+當時仍是缺口：RULE-G1、G4、G5、ROUND-G4、FLOW-G4；卡牌箭頭圖示沒有依面向轉向。
 
 ## 2026-12-06 伺服器權威結算
 

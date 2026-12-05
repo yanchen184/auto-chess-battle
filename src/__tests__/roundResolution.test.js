@@ -58,13 +58,38 @@ describe('回合結算', () => {
     expect(JSON.stringify(game)).toBe(before);
   });
 
-  test('ROUND-G4 缺口：先手能走進後手所在格，重疊後打不到先手', () => {
+  test('ROUND-13 先手不能走進後手所在格，移動無效不扣魔力（原 ROUND-G4）', () => {
     const result = play([
       alice({ position: { x: 3, y: 2 }, selectedCards: ['move_forward_1'] }),
-      bob({ selectedCards: ['attack_frost_nova', 'attack_straight_line'] })
+      bob({ selectedCards: ['attack_frost_nova'] })
     ]);
-    expect(result.players.alice.position).toEqual(result.players.bob.position);
-    expect(result.players.alice.health).toBe(120);
+    expect(result.players.alice.position).toEqual({ x: 3, y: 2 });
+    expect(result.players.alice.mana).toBe(80);
+    expect(result.players.alice.health).toBe(100);
+    expect(result.moveHistory[0].actions.filter((a) => a.type === 'move')).toEqual([]);
+  });
+
+  test('ROUND-14 移動依座位順序處理：後手不能走進先手剛走到的格子', () => {
+    const result = play([
+      alice({ position: { x: 1, y: 2 }, selectedCards: ['move_forward_1'] }),
+      bob({ position: { x: 3, y: 2 }, selectedCards: ['move_forward_1'] })
+    ]);
+    expect(result.players.alice.position).toEqual({ x: 2, y: 2 });
+    expect(result.players.bob.position).toEqual({ x: 3, y: 2 });
+    expect(result.boardState[2][2].playerId).toBe('alice');
+    expect(result.boardState[2][3].playerId).toBe('bob');
+    expect(result.boardState[2][1].playerId).toBeNull();
+  });
+
+  test('ROUND-15 雙方同時歸零時對局結束為平手（原 RULE-G5）', () => {
+    const result = play([
+      alice({ position: { x: 2, y: 2 }, health: 30, selectedCards: ['attack_straight_line'] }),
+      bob({ position: { x: 3, y: 2 }, health: 30, selectedCards: ['attack_fireball'] })
+    ]);
+    expect(result.status).toBe('finished');
+    expect(result.players.alice.health).toBe(0);
+    expect(result.players.bob.health).toBe(0);
+    expect(result.winner).toBeNull();
   });
 
   test('ROUND-10 回合結束回復初始魔力的一半，不超過初始魔力（原 ROUND-G6）', () => {

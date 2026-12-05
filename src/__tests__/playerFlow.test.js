@@ -9,6 +9,9 @@ import {
   getGame,
   subscribeToGame
 } from '../services/gameService';
+import { getCardById } from '../models/cards';
+import { getAllCharacters } from '../models/characters';
+import { recoverMana } from '../services/roundEngine';
 import { match, player } from '../testSupport/gameFixtures';
 
 // 登入狀態由 mockAuthUser 決定；null 代表尚未登入
@@ -147,11 +150,25 @@ describe('對局畫面', () => {
     expect(screen.getByText('已選擇卡牌 (2/3)')).toBeInTheDocument();
   });
 
-  test('FLOW-G4 缺口：魔力低於 10 時無卡可選，也不能跳過回合', async () => {
-    await openGame([alice({ mana: 5 }), bob()]);
+  test('FLOW-12 每回合開始的魔力都付得起卡池最便宜的卡（原 FLOW-G4）', async () => {
+    // 回合結束後魔力至少是初始魔力的一半（魔力用光再回復）
+    getAllCharacters().forEach((character) => {
+      const lowest = recoverMana({ character: character.id, mana: 0 });
+      const cheapest = Math.min(...character.cardPool.map((id) => getCardById(id).manaCost));
+      expect(lowest).toBeGreaterThanOrEqual(cheapest);
+    });
+    await openGame([alice({ mana: 40 }), bob()]);
     fireEvent.click(availableCard('前進1格'));
-    expect(screen.getByText('已選擇卡牌 (0/3)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '確認選擇' })).toBeDisabled();
+    expect(screen.getByText('已選擇卡牌 (1/3)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '確認選擇' })).toBeEnabled();
+  });
+
+  test('FLOW-13 雙方同時歸零時顯示平手', async () => {
+    await openGame([alice({ health: 0 }), bob({ health: 0 })]);
+    expect(await screen.findByRole('heading', { name: '平手！' })).toBeInTheDocument();
+    expect(screen.getAllByText('雙方同時倒下，平手！').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: '再玩一次' }));
+    expect(window.location.hash).toBe('#/select');
   });
 
   test('FLOW-10 結束後按再玩一次回到選角頁（原 FLOW-G5）', async () => {
