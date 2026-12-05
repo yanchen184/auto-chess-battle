@@ -22,7 +22,7 @@ const firebaseConfig = {
 const emulatorConfig = {
   apiKey: 'demo',
   authDomain: `${EMULATOR_PROJECT_ID}.firebaseapp.com`,
-  databaseURL: `http://127.0.0.1:19000?ns=${EMULATOR_PROJECT_ID}`,
+  databaseURL: `http://127.0.0.1:19000?ns=${EMULATOR_PROJECT_ID}-default-rtdb`,
   projectId: EMULATOR_PROJECT_ID
 };
 

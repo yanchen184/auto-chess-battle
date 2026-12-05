@@ -7,20 +7,38 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
+  setDoc,
   updateDoc,
   where
 } from 'firebase/firestore';
-import { get, goOffline, goOnline, ref, update } from 'firebase/database';
+import { get, goOffline, goOnline, ref, set, update } from 'firebase/database';
 import { createGame, executeRound, joinGame, selectCards } from '../services/gameService';
-import { db, disconnect, emulatorsRunning, realtimeDb } from '../testSupport/emulatorFirebase';
+import {
+  db,
+  disconnect,
+  emulatorsRunning,
+  realtimeDb,
+  signInAs,
+  signOut,
+  writeRealtimeAsOwner
+} from '../testSupport/emulatorFirebase';
+import { player } from '../testSupport/gameFixtures';
 
 jest.mock('../firebase/config', () => require('../testSupport/emulatorFirebase'));
 
 const describeOnline = emulatorsRunning ? describe : describe.skip;
-const OPPONENT = { playerId: 'bob', playerName: '乙', playerCharacter: 'mage' };
+const RTDB_DENIED = /permission.denied/i;
+const FIRESTORE_DENIED = { code: 'permission-denied' };
+const ids = {};
 
-const newGame = () =>
-  createGame({ creatorId: 'alice', creatorName: '甲', creatorCharacter: 'warrior' });
+const as = (name) => signInAs(name);
+const opponent = (name = 'bob') => ({ playerId: ids[name], playerName: name, playerCharacter: 'mage' });
+
+const newGame = async () => {
+  await as('alice');
+  return createGame({ creatorId: ids.alice, creatorName: '甲', creatorCharacter: 'warrior' });
+};
 const readRealtime = async (id) => (await get(ref(realtimeDb, `games/${id}`))).val();
 const readDoc = async (id) => (await getDoc(doc(db, 'games', id))).data();
 const countWhere = async (name, id) =>
@@ -28,18 +46,27 @@ const countWhere = async (name, id) =>
 
 const startedGame = async () => {
   const game = await newGame();
-  await joinGame(game.id, OPPONENT);
+  await as('bob');
+  await joinGame(game.id, opponent());
+  await as('alice');
   return game;
 };
 
 const playRound = async (id, aliceCards, bobCards) => {
-  await selectCards(id, 'alice', aliceCards);
-  await selectCards(id, 'bob', bobCards);
+  await as('bob');
+  await selectCards(id, ids.bob, bobCards);
+  await as('alice');
+  await selectCards(id, ids.alice, aliceCards);
   await executeRound(id);
   return readRealtime(id);
 };
 
 describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則檔）', () => {
+  beforeAll(async () => {
+    for (const name of ['alice', 'bob', 'carol']) {
+      ids[name] = await signInAs(name);
+    }
+  });
   beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -49,120 +76,225 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
 
   test('ONLINE-01 建立對局：兩個資料庫都有紀錄，建立者在 (0,2)', async () => {
     const game = await newGame();
-    expect(await readDoc(game.id)).toMatchObject({ status: 'waiting', creatorId: 'alice' });
+    expect(await readDoc(game.id)).toMatchObject({ status: 'waiting', creatorId: ids.alice });
     const live = await readRealtime(game.id);
     expect(live).toMatchObject({ status: 'waiting', currentRound: 0 });
-    expect(live.players.alice).toMatchObject({ seat: 1, position: { x: 0, y: 2 }, health: 120 });
+    expect(live.players[ids.alice]).toMatchObject({ seat: 1, position: { x: 0, y: 2 }, health: 120 });
   });
 
   test('ONLINE-02 不存在的對局與自己的對局不能加入', async () => {
-    await expect(joinGame('missing', OPPONENT)).rejects.toThrow('遊戲不存在');
+    await as('bob');
+    await expect(joinGame('missing', opponent())).rejects.toThrow('遊戲不存在');
     const game = await newGame();
-    await expect(joinGame(game.id, { ...OPPONENT, playerId: 'alice' })).rejects.toThrow(
-      '你已經加入了這個遊戲'
-    );
+    await expect(joinGame(game.id, opponent('alice'))).rejects.toThrow('你已經加入了這個遊戲');
   });
 
   test('ONLINE-04 第二位玩家加入：兩個資料庫都變成 ready，加入者在 (4,2)', async () => {
     const game = await startedGame();
-    expect(await readDoc(game.id)).toMatchObject({ status: 'ready', opponentId: 'bob' });
+    expect(await readDoc(game.id)).toMatchObject({ status: 'ready', opponentId: ids.bob });
     const live = await readRealtime(game.id);
     expect(live.status).toBe('ready');
-    expect(live.players.bob).toMatchObject({ seat: 2, position: { x: 4, y: 2 }, mana: 120 });
+    expect(live.players[ids.bob]).toMatchObject({ seat: 2, position: { x: 4, y: 2 }, mana: 120 });
   });
 
   test('ONLINE-05 第三人不能加入；同一位加入者重新加入不改變狀態', async () => {
     const game = await startedGame();
-    await expect(
-      joinGame(game.id, { ...OPPONENT, playerId: 'carol' })
-    ).rejects.toThrow('遊戲已開始或已結束');
+    await as('carol');
+    await expect(joinGame(game.id, opponent('carol'))).rejects.toThrow('遊戲已開始或已結束');
     await playRound(game.id, ['move_right_1'], ['move_right_1']);
     const before = await readRealtime(game.id);
-    await expect(joinGame(game.id, OPPONENT)).resolves.toMatchObject({ id: game.id, opponentId: 'bob' });
+    await as('bob');
+    await expect(joinGame(game.id, opponent())).resolves.toMatchObject({ id: game.id, opponentId: ids.bob });
     expect(await readRealtime(game.id)).toEqual(before);
   });
 
   test('ONLINE-06 確認選牌寫入玩家自己的欄位', async () => {
     const game = await startedGame();
-    await selectCards(game.id, 'alice', ['move_right_1']);
+    await selectCards(game.id, ids.alice, ['move_right_1']);
     const live = await readRealtime(game.id);
-    expect(live.players.alice).toMatchObject({ selectedCards: ['move_right_1'], isReady: true });
-    expect(live.players.bob.isReady).toBe(false);
+    expect(live.players[ids.alice]).toMatchObject({ selectedCards: ['move_right_1'], isReady: true });
+    expect(live.players[ids.bob].isReady).toBe(false);
   });
 
   test('ONLINE-07 一般回合結算：狀態回到 ready，回合紀錄寫入', async () => {
     const game = await startedGame();
     const live = await playRound(game.id, ['move_right_1'], ['move_right_1']);
     expect(live).toMatchObject({ status: 'ready', currentRound: 1 });
-    expect(live.players.alice).toMatchObject({ position: { x: 1, y: 2 }, isReady: false });
-    expect(live.players.bob.position).toEqual({ x: 3, y: 2 });
+    expect(live.players[ids.alice]).toMatchObject({ position: { x: 1, y: 2 }, isReady: false });
+    expect(live.players[ids.bob].position).toEqual({ x: 3, y: 2 });
     expect(await countWhere('game_moves', game.id)).toBe(1);
   });
 
   test('ONLINE-08 雙方同時執行回合只結算一次', async () => {
     const game = await startedGame();
-    await selectCards(game.id, 'alice', ['move_right_1']);
+    await selectCards(game.id, ids.alice, ['move_right_1']);
     const results = await Promise.allSettled([executeRound(game.id), executeRound(game.id)]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     const live = await readRealtime(game.id);
     expect(live).toMatchObject({ status: 'ready', currentRound: 1 });
-    expect(live.players.alice.position).toEqual({ x: 1, y: 2 });
+    expect(live.players[ids.alice].position).toEqual({ x: 1, y: 2 });
     expect(await countWhere('game_moves', game.id)).toBe(1);
   });
 
   test('ONLINE-09 結算途中失敗，狀態回到 ready，可以再執行', async () => {
-    const game = await newGame();
-    await update(ref(realtimeDb, `games/${game.id}`), { status: 'ready' });
-    await expect(executeRound(game.id)).rejects.toThrow('需要兩名玩家');
-    expect((await readRealtime(game.id)).status).toBe('ready');
+    await writeRealtimeAsOwner('games/broken-round', {
+      status: 'ready',
+      currentRound: 0,
+      players: { [ids.alice]: { ...player(ids.alice, 'warrior'), seat: 1 } }
+    });
+    await as('alice');
+    await expect(executeRound('broken-round')).rejects.toThrow('需要兩名玩家');
+    expect((await readRealtime('broken-round')).status).toBe('ready');
   });
 
   test('ONLINE-10 從加入一路打到終局，兩個資料庫的結果一致', async () => {
     const game = await startedGame();
     await playRound(game.id, ['move_right_1'], ['move_right_1', 'move_forward_1']);
     let live = await playRound(game.id, ['move_right_1'], ['move_right_1']);
-    expect(live.players.alice.position).toEqual({ x: 2, y: 2 });
-    expect(live.players.bob.position).toEqual({ x: 2, y: 1 });
+    expect(live.players[ids.alice].position).toEqual({ x: 2, y: 2 });
+    expect(live.players[ids.bob].position).toEqual({ x: 2, y: 1 });
 
     live = await playRound(game.id, ['attack_bash'], ['attack_fireball']);
-    expect(live.players.bob).toMatchObject({ health: 40, mana: 65 });
-    expect(live.players.alice).toMatchObject({ health: 85, mana: 40 });
+    expect(live.players[ids.bob]).toMatchObject({ health: 40, mana: 65 });
+    expect(live.players[ids.alice]).toMatchObject({ health: 85, mana: 40 });
 
     live = await playRound(game.id, ['attack_bash'], ['attack_fireball']);
-    expect(live).toMatchObject({ status: 'finished', winner: 'alice', currentRound: 4 });
-    expect(live.players.bob.health).toBe(0);
-    expect(await readDoc(game.id)).toMatchObject({ status: 'finished', winner: 'alice' });
+    expect(live).toMatchObject({ status: 'finished', winner: ids.alice, currentRound: 4 });
+    expect(live.players[ids.bob].health).toBe(0);
+    expect(await readDoc(game.id)).toMatchObject({ status: 'finished', winner: ids.alice });
     expect(await countWhere('game_history', game.id)).toBe(1);
     expect(await countWhere('game_moves', game.id)).toBe(4);
     await expect(executeRound(game.id)).rejects.toThrow('遊戲不存在、回合已在執行或遊戲已結束');
+    await expect(set(ref(realtimeDb, `games/${game.id}/status`), 'ready')).rejects.toThrow(RTDB_DENIED);
   });
 
   test('ONLINE-11 斷線期間對手的變更，重新連線後讀得到', async () => {
     const game = await startedGame();
+    await as('bob');
     goOffline(realtimeDb);
     goOnline(realtimeDb);
-    await selectCards(game.id, 'bob', ['move_right_1']);
+    await selectCards(game.id, ids.bob, ['move_right_1']);
+    await as('alice');
     goOffline(realtimeDb);
     goOnline(realtimeDb);
     const live = await readRealtime(game.id);
-    expect(live.players.bob).toMatchObject({ isReady: true, selectedCards: ['move_right_1'] });
+    expect(live.players[ids.bob]).toMatchObject({ isReady: true, selectedCards: ['move_right_1'] });
   });
 
-  test('ONLINE-G6 缺口：任何人都能改寫別人的對局狀態', async () => {
-    const game = await newGame();
-    await update(ref(realtimeDb, `games/${game.id}/players/alice`), { health: 1 });
-    expect((await readRealtime(game.id)).players.alice.health).toBe(1);
+  test('ONLINE-12 未登入：不能讀寫對局，也不能建立或新增紀錄', async () => {
+    const game = await startedGame();
+    await signOut();
+    await expect(get(ref(realtimeDb, `games/${game.id}`))).rejects.toThrow(RTDB_DENIED);
+    await expect(
+      update(ref(realtimeDb, `games/${game.id}/players/${ids.alice}`), { health: 1 })
+    ).rejects.toThrow(RTDB_DENIED);
+    await expect(set(ref(realtimeDb, 'games/anonymous'), { status: 'waiting' })).rejects.toThrow(RTDB_DENIED);
+    await expect(getDoc(doc(db, 'games', game.id))).rejects.toMatchObject(FIRESTORE_DENIED);
+    await expect(
+      addDoc(collection(db, 'games'), { creatorId: 'nobody', status: 'waiting' })
+    ).rejects.toMatchObject(FIRESTORE_DENIED);
+    await expect(addDoc(collection(db, 'game_moves'), { gameId: game.id })).rejects.toMatchObject(FIRESTORE_DENIED);
   });
 
-  test('ONLINE-03 規則檔：對局文件不能刪除；紀錄只能新增，不能修改或刪除', async () => {
-    const game = await newGame();
-    const denied = { code: 'permission-denied' };
-    await expect(deleteDoc(doc(db, 'games', game.id))).rejects.toMatchObject(denied);
+  test('ONLINE-13 非成員：讀不到對局，也不能改寫狀態、玩家或紀錄', async () => {
+    const game = await startedGame();
+    await as('carol');
+    const live = `games/${game.id}`;
+    await expect(get(ref(realtimeDb, live))).rejects.toThrow(RTDB_DENIED);
+    await expect(get(ref(realtimeDb, `${live}/players/${ids.alice}/selectedCards`))).rejects.toThrow(RTDB_DENIED);
+    await expect(update(ref(realtimeDb, `${live}/players/${ids.alice}`), { health: 1 })).rejects.toThrow(RTDB_DENIED);
+    await expect(set(ref(realtimeDb, `${live}/status`), 'executing')).rejects.toThrow(RTDB_DENIED);
+    await expect(set(ref(realtimeDb, live), null)).rejects.toThrow(RTDB_DENIED);
+    await expect(set(ref(realtimeDb, `${live}/players/${ids.carol}`), player(ids.carol, 'rogue'))).rejects.toThrow(RTDB_DENIED);
+    await expect(updateDoc(doc(db, 'games', game.id), { winner: ids.carol })).rejects.toMatchObject(FIRESTORE_DENIED);
     for (const name of ['game_moves', 'game_history']) {
-      await expect(addDoc(collection(db, name), {})).rejects.toMatchObject(denied);
-      const record = await addDoc(collection(db, name), { gameId: game.id });
-      await expect(updateDoc(record, { gameId: 'other' })).rejects.toMatchObject(denied);
-      await expect(deleteDoc(record)).rejects.toMatchObject(denied);
+      await expect(addDoc(collection(db, name), { gameId: game.id })).rejects.toMatchObject(FIRESTORE_DENIED);
     }
+  });
+
+  test('ONLINE-14 選牌階段：成員只能改自己的選牌與準備狀態', async () => {
+    const game = await startedGame();
+    const live = `games/${game.id}`;
+    const deniedWrites = [
+      [`${live}/players/${ids.bob}`, { health: 1 }],
+      [`${live}/players/${ids.bob}`, { selectedCards: ['move_right_1'], isReady: true }],
+      [`${live}/players/${ids.alice}`, { health: 999, mana: 999 }],
+      [`${live}/players/${ids.alice}`, { position: { x: 4, y: 4 } }],
+      [live, { currentRound: 9, winner: ids.alice }],
+      [live, { boardState: [] }]
+    ];
+    for (const [path, value] of deniedWrites) {
+      await expect(update(ref(realtimeDb, path), value)).rejects.toThrow(RTDB_DENIED);
+    }
+    const state = await readRealtime(game.id);
+    expect(state).toMatchObject({ status: 'ready', currentRound: 0 });
+    expect(state.players[ids.alice]).toMatchObject({ health: 120, mana: 80, position: { x: 0, y: 2 } });
+    expect(state.players[ids.bob]).toMatchObject({ health: 80, isReady: false });
+  });
+
+  test('ONLINE-15 建立與加入不能冒用他人身分', async () => {
+    await as('carol');
+    await expect(
+      addDoc(collection(db, 'games'), { creatorId: ids.alice, status: 'waiting', createdAt: serverTimestamp() })
+    ).rejects.toMatchObject(FIRESTORE_DENIED);
+    await expect(
+      set(ref(realtimeDb, 'games/forged'), {
+        status: 'waiting',
+        players: { [ids.alice]: { ...player(ids.alice, 'warrior'), seat: 1 } }
+      })
+    ).rejects.toThrow(RTDB_DENIED);
+
+    const game = await newGame();
+    await as('carol');
+    await expect(
+      setDoc(doc(db, 'games', game.id), { creatorId: ids.carol, status: 'waiting' })
+    ).rejects.toMatchObject(FIRESTORE_DENIED);
+    await expect(
+      updateDoc(doc(db, 'games', game.id), { opponentId: ids.bob, status: 'ready' })
+    ).rejects.toMatchObject(FIRESTORE_DENIED);
+    await expect(
+      update(ref(realtimeDb, `games/${game.id}`), {
+        status: 'ready',
+        [`players/${ids.bob}`]: { ...player(ids.bob, 'mage'), seat: 2 }
+      })
+    ).rejects.toThrow(RTDB_DENIED);
+    await as('alice');
+    expect(await readDoc(game.id)).toMatchObject({ status: 'waiting' });
+    expect(Object.keys((await readRealtime(game.id)).players)).toEqual([ids.alice]);
+  });
+
+  test('ONLINE-03 規則檔：對局文件不能刪除；紀錄只有成員能新增，不能修改或刪除', async () => {
+    const game = await startedGame();
+    await expect(deleteDoc(doc(db, 'games', game.id))).rejects.toMatchObject(FIRESTORE_DENIED);
+    for (const name of ['game_moves', 'game_history']) {
+      await expect(addDoc(collection(db, name), {})).rejects.toMatchObject(FIRESTORE_DENIED);
+      await expect(addDoc(collection(db, name), { gameId: 'missing' })).rejects.toMatchObject(FIRESTORE_DENIED);
+      const record = await addDoc(collection(db, name), { gameId: game.id });
+      await expect(updateDoc(record, { gameId: 'other' })).rejects.toMatchObject(FIRESTORE_DENIED);
+      await expect(deleteDoc(record)).rejects.toMatchObject(FIRESTORE_DENIED);
+    }
+  });
+
+  test('ONLINE-G6 缺口：結算由客戶端執行，成員取得執行權後可改寫對手資料', async () => {
+    const game = await startedGame();
+    await update(ref(realtimeDb, `games/${game.id}`), {
+      status: 'executing'
+    });
+    await update(ref(realtimeDb, `games/${game.id}`), {
+      status: 'ready',
+      players: {
+        [ids.alice]: { ...(await readRealtime(game.id)).players[ids.alice] },
+        [ids.bob]: { ...(await readRealtime(game.id)).players[ids.bob], health: 1 }
+      }
+    });
+    expect((await readRealtime(game.id)).players[ids.bob].health).toBe(1);
+  });
+
+  test('ONLINE-G7 缺口：選牌階段讀得到對手已確認的卡牌', async () => {
+    const game = await startedGame();
+    await as('bob');
+    await selectCards(game.id, ids.bob, ['attack_fireball']);
+    await as('alice');
+    expect((await readRealtime(game.id)).players[ids.bob].selectedCards).toEqual(['attack_fireball']);
   });
 });

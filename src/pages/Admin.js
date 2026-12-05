@@ -5,6 +5,7 @@ import { useGame } from '../contexts/GameContext';
 import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { getCharacterById } from '../models/characters';
+import { computeCharacterStats } from '../services/characterStats';
 
 // Styled Components
 const AdminContainer = styled.div`
@@ -149,6 +150,8 @@ const Admin = () => {
   
   const [activeTab, setActiveTab] = useState('games');
   const [games, setGames] = useState([]);
+  const [characterStats, setCharacterStats] = useState(null);
+  const [statsError, setStatsError] = useState(null);
   // const [characters, setCharacters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -194,6 +197,23 @@ const Admin = () => {
     };
     
     fetchGames();
+  }, [currentPlayer]);
+
+  // 角色勝敗取自所有已結束對局
+  useEffect(() => {
+    if (!currentPlayer) return;
+
+    const fetchCharacterStats = async () => {
+      try {
+        const snapshot = await getDocs(query(collection(db, 'games'), where('status', '==', 'finished')));
+        setCharacterStats(computeCharacterStats(snapshot.docs.map((doc) => doc.data())));
+      } catch (statsLoadError) {
+        console.error('獲取角色統計錯誤:', statsLoadError);
+        setStatsError('載入角色統計失敗');
+      }
+    };
+
+    fetchCharacterStats();
   }, [currentPlayer]);
   
   // 處理返回首頁
@@ -300,12 +320,13 @@ const Admin = () => {
   
   // 渲染角色數據標籤內容
   const renderCharactersTab = () => {
-    const allCharacters = [
-      { id: 'warrior', name: '戰士', wins: 15, losses: 8 },
-      { id: 'mage', name: '法師', wins: 12, losses: 10 },
-      { id: 'rogue', name: '盜賊', wins: 8, losses: 5 }
-    ];
-    
+    if (statsError) {
+      return <Card><CardTitle>角色數據統計</CardTitle><p>{statsError}</p></Card>;
+    }
+    if (!characterStats) {
+      return <Card><CardTitle>角色數據統計</CardTitle><p>載入中...</p></Card>;
+    }
+
     return (
       <Card>
         <CardTitle>角色數據統計</CardTitle>
@@ -319,9 +340,9 @@ const Admin = () => {
             </tr>
           </thead>
           <tbody>
-            {allCharacters.map((char) => {
+            {characterStats.map((char) => {
               const character = getCharacterById(char.id);
-              const winRate = ((char.wins / (char.wins + char.losses)) * 100).toFixed(1);
+              const winRate = char.winRate === null ? '—' : `${char.winRate.toFixed(1)}%`;
               
               return (
                 <tr key={char.id}>
@@ -333,7 +354,7 @@ const Admin = () => {
                   </Td>
                   <Td>{char.wins}</Td>
                   <Td>{char.losses}</Td>
-                  <Td highlight>{winRate}%</Td>
+                  <Td highlight>{winRate}</Td>
                 </tr>
               );
             })}

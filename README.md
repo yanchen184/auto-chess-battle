@@ -59,7 +59,7 @@
 
 3. 執行全部測試（自動啟動與關閉模擬器）：
    ```
-   CI=true firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only firestore,database "npx react-scripts test --watchAll=false"
+   CI=true firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database "npx react-scripts test --watchAll=false"
    ```
 
 ## Firebase 配置
@@ -69,7 +69,7 @@
 - `src/firebase/config.js`: Firebase Web App 配置
 - `firebase.json`: Firebase 專案配置
 - `firestore.rules`: Firestore 安全規則
-- `database.rules.json`: Realtime Database 安全規則
+- `database.rules.json`: Realtime Database 安全規則（以 auth uid 限定房間成員；尚未部署到正式專案）
 - `firestore.indexes.json`: Firestore 索引配置
 
 如果需要部署到自己的 Firebase 專案，請按照以下步驟操作：

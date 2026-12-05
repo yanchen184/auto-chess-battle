@@ -56,26 +56,53 @@
 - **THEN** 讀到對手的選牌與準備狀態
 
 ### Requirement: 資料權限
-repo 的 Firestore 規則檔 SHALL 禁止刪除對局文件；`game_moves` 與 `game_history` 只允許新增帶 `gameId` 的文件，不允許修改或刪除。
+repo 的規則檔 SHALL 以 Firebase Auth 的 uid 判斷房間成員。Realtime Database 根節點不開放讀寫；對局只有成員能讀；建立時建立者須為座位 1，加入時加入者須為座位 2 且只能加入 waiting 的對局。選牌階段（ready）成員只能改自己的 `selectedCards` 與 `isReady`；玩家生命、魔力、位置、棋盤、回合數與勝者只在 executing 時能寫。Firestore 的對局建立者與對手須為本人，成員之後不能改動 `creatorId`、`opponentId`；`game_moves`、`game_history` 只有該局成員能新增，不能修改或刪除；對局文件不能刪除。
 
-#### Scenario: 權限（ONLINE-03）
-- **WHEN** 刪除對局文件、新增沒有 `gameId` 的紀錄，或修改、刪除紀錄
-- **THEN** 回傳 `permission-denied`；新增帶 `gameId` 的紀錄成功
+#### Scenario: 紀錄權限（ONLINE-03）
+- **WHEN** 刪除對局文件、新增沒有 `gameId` 或指向不存在對局的紀錄，或修改、刪除紀錄
+- **THEN** 回傳 `permission-denied`；成員新增帶 `gameId` 的紀錄成功
 
-### Requirement: 缺口：可改寫他人對局
-目前 Realtime Database 規則 SHALL 允許任何人改寫對局狀態。
+#### Scenario: 未登入（ONLINE-12）
+- **WHEN** 未登入的連線讀寫對局、建立對局或新增紀錄
+- **THEN** 全部被拒
 
-#### Scenario: 改寫他人生命（ONLINE-G6）
-- **WHEN** 未登入的連線把建立者生命改為 1
+#### Scenario: 非成員（ONLINE-13）
+- **WHEN** 已登入但不在房間的玩家讀取對局或對手選牌、改寫生命或狀態、新增紀錄
+- **THEN** 全部被拒
+
+#### Scenario: 選牌階段（ONLINE-14）
+- **WHEN** 成員在 ready 時改對手欄位、自己的生命／魔力／位置、回合數、勝者或棋盤
+- **THEN** 全部被拒，資料不變
+
+#### Scenario: 冒用身分（ONLINE-15）
+- **WHEN** 以他人 uid 建立對局或加入對局
+- **THEN** 兩個資料庫都拒絕
+
+### Requirement: 缺口：結算由客戶端執行
+結算 SHALL 目前由取得執行權的客戶端寫入雙方結果；規則只能限制寫入時機，不能驗證結算內容。
+
+#### Scenario: 執行中改寫對手（ONLINE-G6）
+- **WHEN** 成員把狀態改為 executing 後寫入對手生命 1
 - **THEN** 寫入成功
+
+### Requirement: 缺口：對手選牌可讀
+選牌 SHALL 目前存在雙方都能讀的對局節點，確認後對手讀得到。
+
+#### Scenario: 讀取對手選牌（ONLINE-G7）
+- **WHEN** 對手已確認選牌，另一位成員在 ready 時讀取
+- **THEN** 讀得到對手的 `selectedCards`
 
 ## Evidence and limits
 
 | 條件 | 證據 | 狀態 |
 |---|---|---|
-| ONLINE-01～11 | `src/__tests__/onlineMatch.emulator.test.js` | 通過 |
-| ONLINE-G6 | 同上 | 缺口已重現 |
-| 兩人從加入打到終局、重新整理後還原、雙方同時執行回合 | 兩個 Chromium 頁面（桌面與 375×812）連本機模擬器 | 通過 |
+| ONLINE-01～15 | `src/__tests__/onlineMatch.emulator.test.js`（Auth、Firestore、Realtime Database 模擬器） | 通過 |
+| ONLINE-G6、G7 | 同上 | 缺口已重現 |
+| 兩人以匿名 uid 加入並打一回合；未帶身分讀取回傳 401 | 兩個 Chromium 頁面連本機模擬器；`openspec/evidence/2026-12-06-access-rules-db.png` | 通過 |
 
-- 測試使用 repo 的規則檔；`firestore.rules` 的新增規則尚未部署，正式環境是否相同無法確認。
+- 規則檔未部署；正式環境 `j70717-3800e` 目前的規則無法確認。
+- Realtime Database 模擬器只對 `<projectId>-default-rtdb` 套用 `database.rules.json`，程式與測試連 `demo-auto-chess-default-rtdb`。
+- 成員取得執行權後，可在同一次 executing 內改寫雙方資料（ONLINE-G6）；要完全防止須改由伺服器結算。
+- 執行中斷時，狀態可由成員從 executing 改回 ready（ONLINE-09）。
+- 讀規則得出、未實測：玩家 ID 不是 auth uid 的舊對局，套用新規則後無法讀寫。
 - 玩家編號依 `seat` 欄位；沒有 `seat` 的舊對局退回以 `Object.keys` 順序決定。

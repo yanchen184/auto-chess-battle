@@ -1,6 +1,36 @@
 # 自走棋現況基線
 
-## 2026-12-06 修正結果
+## 2026-12-06 權限與流程修正
+
+**兩個資料庫的規則改為以 Firebase Auth uid 限定房間成員；未登入、非成員、冒用身分與選牌階段改寫生命都會被拒。規則檔未部署，正式環境仍是原本的規則。**
+
+| 修正 | 內容 | 證據 |
+|---|---|---|
+| 玩家身分 | 玩家 ID 取自 auth uid，不再取 localStorage | FLOW-06 |
+| Realtime Database 規則 | 根節點不開放；對局只有成員能讀；建立須為座位 1、加入須為座位 2；ready 時只能改自己的選牌與準備狀態；生命、魔力、位置、棋盤、回合數、勝者只在 executing 時能寫 | ONLINE-12～15 |
+| Firestore 規則 | 建立者、對手須為本人；成員不能改 `creatorId`、`opponentId`；紀錄只有該局成員能新增 | ONLINE-03、13、15 |
+| 模擬器 namespace | 模擬器只對 `demo-auto-chess-default-rtdb` 套用規則；程式與測試改連此 namespace | 修改前負向測試全部被放行 |
+| FLOW-G1、G2、G3、G5、G7 | 遊戲 ID 帶到選角頁；登入失敗顯示提示；選牌檢查魔力總和；再玩一次回 `/select`；角色勝率改由已結束對局計算 | FLOW-07～11、STATS-01～03 |
+
+| 驗證 | 結果 |
+|---|---|
+| 自動測試（Auth、Firestore、Realtime Database 模擬器） | ✅ 53／53 通過，其中 13 項是缺口測試 |
+| `CI=true PUBLIC_URL=. npm run build` | ✅ |
+| OpenSpec strict validation | ✅ 4／4 |
+| 瀏覽器：桌面建立、375×812 從首頁輸入 ID 加入並打一回合 | ✅ 選角頁帶入 ID；兩邊進入回合 1 |
+| 資料庫 | ✅ 未帶身分讀取回傳 401；玩家 ID 為兩個匿名 uid；見下圖 |
+
+![模擬器資料庫查詢](evidence/2026-12-06-access-rules-db.png)
+
+仍是缺口：
+- ONLINE-G6：結算由客戶端執行，成員取得執行權後可改寫雙方資料；要完全防止須改由伺服器結算。
+- ONLINE-G7：對手確認後的選牌讀得到。
+- FLOW-G4（是否加入跳過回合待決）、RULE-G1～G5、ROUND-G1～G4、G6。
+- `npm audit`、部署流程用 Node 16、線上網址 404。
+
+部署前須知：新規則會讓玩家 ID 不是 auth uid 的舊對局無法讀寫（讀規則得出，未實測）。
+
+## 2026-12-06 雙人對戰修正
 
 **本機模擬器上兩人可以從加入打到終局；乾淨副本可以 `npm ci` 並建置。線上網址仍是 404，Realtime Database 規則仍全開。**
 
@@ -25,7 +55,7 @@
 | 瀏覽器：打到終局 | ✅ 勝方顯示勝利、敗方顯示失敗；資料庫兩邊都是 finished，`game_moves` 4 筆、`game_history` 1 筆 |
 | 375px 寬 | ✅ 沒有橫向捲動，頁高由 3249px 降為 2240px |
 
-仍是缺口：ONLINE-G6（Realtime Database 規則全開）、FLOW-G1～G5、G7、RULE-G1～G5、ROUND-G1～G4、G6、`npm audit`、部署流程用 Node 16、線上網址 404。`firestore.rules` 的修改未部署。
+當時仍是缺口：ONLINE-G6（Realtime Database 規則全開）、FLOW-G1～G5、G7、RULE-G1～G5、ROUND-G1～G4、G6、`npm audit`、部署流程用 Node 16、線上網址 404。`firestore.rules` 的修改未部署。
 
 以下為 2026-12-05 的原始基線。
 
@@ -95,12 +125,12 @@ README 與現況不符：
 ```sh
 npm install --no-save --no-package-lock --no-audit --no-fund typescript@4.9.5
 export CI=true
-firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only firestore,database "npx react-scripts test --watchAll=false --verbose"
+firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database "npx react-scripts test --watchAll=false --verbose"
 npm run build
 npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 ```
 
-沒有啟動模擬器時，9 項連線測試會略過。
+沒有啟動模擬器時，17 項連線測試會略過。
 
 ### 安全操作
 

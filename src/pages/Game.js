@@ -180,7 +180,7 @@ const WinnerAvatar = styled.div`
 const Game = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const { currentPlayer, /* currentGame, */ setCurrentGame } = useGame();
+  const { currentPlayer, /* currentGame, */ setCurrentGame, resetGame } = useGame();
   
   // 遊戲狀態
   const [gameState, setGameState] = useState(null);
@@ -333,7 +333,8 @@ const Game = () => {
   
   // 重新開始遊戲
   const handlePlayAgain = () => {
-    navigate('/character-select');
+    resetGame();
+    navigate('/select');
   };
   
   // 獲取當前玩家資訊

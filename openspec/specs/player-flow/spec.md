@@ -45,47 +45,59 @@
 - **WHEN** 以 375×812 開啟對局頁
 - **THEN** `scrollWidth` 等於視窗寬度
 
-### Requirement: 缺口：進入與離開流程
-目前首頁、重玩與離開流程 SHALL 無法正確銜接。
+### Requirement: 登入身分
+玩家 ID SHALL 取自 Firebase Auth 的 uid；localStorage 只保留名稱與角色。匿名登入失敗時首頁 SHALL 顯示錯誤。
 
-#### Scenario: 遊戲 ID 遺失（FLOW-G1）
-- **WHEN** 玩家在首頁輸入遊戲 ID 後前往選角
-- **THEN** 選角頁沒有帶入該 ID
+#### Scenario: 以登入身分為準（FLOW-06）
+- **WHEN** localStorage 留有舊的玩家 ID
+- **THEN** 玩家 ID 改為目前登入的 uid，名稱保留
 
-#### Scenario: 登入失敗沒有提示（FLOW-G2）
+#### Scenario: 登入失敗提示（FLOW-08，原 FLOW-G2）
 - **WHEN** 匿名登入失敗
-- **THEN** 首頁沒有顯示錯誤
+- **THEN** 首頁顯示「身份驗證失敗。請刷新頁面重試。」
 
-#### Scenario: 再玩一次（FLOW-G5）
+### Requirement: 進入與重玩流程
+首頁輸入的遊戲 ID SHALL 帶到選角頁；結束後「再玩一次」SHALL 回到選角頁。
+
+#### Scenario: 帶入遊戲 ID（FLOW-07，原 FLOW-G1）
+- **WHEN** 玩家在首頁輸入遊戲 ID 後按加入遊戲
+- **THEN** 選角頁的遊戲 ID 欄位已填入該 ID
+
+#### Scenario: 再玩一次（FLOW-10，原 FLOW-G5）
 - **WHEN** 玩家在結束畫面選擇再玩一次
-- **THEN** 進入空白頁
+- **THEN** 進入選角頁 `/select`
 
-### Requirement: 缺口：魔力與選牌
-目前選牌 SHALL 只檢查單張卡的魔力，且不能跳過回合。
+### Requirement: 選牌魔力總和
+選牌 SHALL 以已選卡牌魔力總和加上新卡檢查是否超過現有魔力；已選的卡可取消。
 
-#### Scenario: 總魔力超過上限（FLOW-G3）
-- **WHEN** 每張卡都付得起，但總和超過現有魔力
-- **THEN** 仍可一起選取
+#### Scenario: 總魔力超過上限（FLOW-09，原 FLOW-G3）
+- **WHEN** 魔力 30，已選橫掃（30），再選猛擊（20）
+- **THEN** 猛擊不會選入
+
+### Requirement: 缺口：無卡可出
+目前魔力低於 10 時 SHALL 沒有卡可選，也不能跳過回合。是否加入跳過回合待決。
 
 #### Scenario: 無卡可出（FLOW-G4）
 - **WHEN** 魔力低於 10
-- **THEN** 沒有卡可選，也不能跳過回合
+- **THEN** 沒有卡可選，確認按鈕停用
 
-### Requirement: 缺口：管理頁統計
-目前管理頁的角色勝率 SHALL 是固定數字。
+### Requirement: 管理頁角色統計
+管理頁的角色勝敗 SHALL 由 Firestore 中 `status == finished` 的對局計算；沒有勝者或勝者不是對局玩家的對局不計入。
 
-#### Scenario: 查看角色勝率（FLOW-G7）
-- **WHEN** 開啟管理頁
-- **THEN** 角色勝率與對局資料無關
+#### Scenario: 查看角色勝率（FLOW-11，原 FLOW-G7）
+- **WHEN** 有兩場已結束對局：戰士勝法師、盜賊勝戰士
+- **THEN** 戰士 50.0%、法師 0.0%、盜賊 100.0%；沒有對局的角色顯示「—」
 
 ## Evidence and limits
 
 | 條件 | 證據 | 狀態 |
 |---|---|---|
-| FLOW-01～05 | `src/__tests__/playerFlow.test.js` | 通過 |
-| FLOW-G1～G5、G7 | 同上 | 缺口已重現 |
-| 兩人對局到終局、重新整理還原、手機版面 | Chromium 連本機模擬器，桌面與 375×812 各一頁 | 通過 |
+| FLOW-01～11 | `src/__tests__/playerFlow.test.js` | 通過 |
+| 勝敗計算（STATS-01～03） | `src/__tests__/characterStats.test.js` | 通過 |
+| FLOW-G4 | `src/__tests__/playerFlow.test.js` | 缺口已重現 |
+| 首頁輸入 ID 帶到選角頁、兩人加入並打一回合 | Chromium 連本機模擬器，桌面與 375×812 各一頁 | 通過 |
 
 - 截圖可見：選角頁標題是深色字配深色背景，不易閱讀。
 - 雙方都看得到「執行回合」，同時按下只結算一次（ONLINE-08）。
-- 讀碼得出、未實測：管理頁的熱門卡牌是固定資料。
+- 讀碼得出、未實測：管理頁的熱門卡牌仍是固定資料。
+- 角色統計需讀取所有已結束對局；Firestore 規則允許已登入者讀 `games`。

@@ -227,13 +227,18 @@ const CardSelection = ({
       return false;
     }
     
-    // 檢查是否已達到最大選擇數量
-    if (selectedCards.length >= maxSelections && !isCardSelected(card)) {
+    // 已選的卡可以再點一次取消
+    if (isCardSelected(card)) {
+      return true;
+    }
+
+    if (selectedCards.length >= maxSelections) {
       return false;
     }
-    
-    // 檢查魔力值是否足夠
-    return player.mana >= card.manaCost;
+
+    // 已選卡牌加上這張的魔力總和不可超過目前魔力
+    const selectedCost = selectedCards.reduce((sum, selectedCard) => sum + selectedCard.manaCost, 0);
+    return player.mana >= selectedCost + card.manaCost;
   };
   
   // 處理卡牌鼠標移入

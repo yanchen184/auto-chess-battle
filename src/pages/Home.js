@@ -146,7 +146,7 @@ const FeatureDescription = styled.p`
 
 const Home = () => {
   const navigate = useNavigate();
-  const { currentPlayer, updatePlayerName } = useGame();
+  const { currentPlayer, updatePlayerName, error: authError } = useGame();
   const [playerName, setPlayerName] = useState('');
   const [gameId, setGameId] = useState('');
   const [error, setError] = useState('');
@@ -260,6 +260,7 @@ const Home = () => {
           {loading ? '處理中...' : '加入遊戲'}
         </Button>
         
+        {authError && <ErrorMessage role="alert">{authError}</ErrorMessage>}
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </FormContainer>
       

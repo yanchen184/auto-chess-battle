@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { signInAnonymously } from 'firebase/auth';
+import { getDocs } from 'firebase/firestore';
 import App from '../App';
 import {
   createGame,
@@ -10,10 +11,17 @@ import {
 } from '../services/gameService';
 import { match, player } from '../testSupport/gameFixtures';
 
+// 登入狀態由 mockAuthUser 決定；null 代表尚未登入
+let mockAuthUser = { uid: 'alice', isAnonymous: true };
 jest.mock('../firebase/config', () => ({
   db: {},
   realtimeDb: {},
-  auth: { onAuthStateChanged: () => () => {} }
+  auth: {
+    onAuthStateChanged: (onChange) => {
+      onChange(mockAuthUser);
+      return () => {};
+    }
+  }
 }));
 jest.mock('firebase/auth', () => ({ signInAnonymously: jest.fn() }));
 jest.mock('firebase/firestore');
@@ -48,6 +56,7 @@ const alice = (overrides) => player('alice', 'warrior', { isReady: false, ...ove
 const bob = (overrides) => player('bob', 'mage', { position: { x: 4, y: 2 }, ...overrides });
 
 beforeEach(() => {
+  mockAuthUser = { uid: 'alice', isAnonymous: true };
   jest.spyOn(console, 'error').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   localStorage.setItem('gameUser', JSON.stringify({ id: 'alice', name: 'Alice' }));
@@ -72,20 +81,27 @@ describe('從首頁到對局', () => {
     });
   });
 
-  test('FLOW-G1 缺口：首頁輸入的遊戲 ID 沒有帶到選角頁', async () => {
+  test('FLOW-06 玩家 ID 取自登入身分，不取 localStorage 舊值', async () => {
+    localStorage.setItem('gameUser', JSON.stringify({ id: 'stale-id', name: 'Alice' }));
+    openAt('/');
+    await waitFor(() => expect(screen.getByLabelText('玩家名稱')).toHaveValue('Alice'));
+    expect(JSON.parse(localStorage.getItem('gameUser'))).toMatchObject({ id: 'alice', name: 'Alice' });
+  });
+
+  test('FLOW-07 首頁輸入的遊戲 ID 帶到選角頁（原 FLOW-G1）', async () => {
     openAt('/');
     await waitFor(() => expect(screen.getByLabelText('玩家名稱')).toHaveValue('Alice'));
     fireEvent.change(screen.getByLabelText('遊戲ID'), { target: { value: 'game-1' } });
     fireEvent.click(screen.getByRole('button', { name: '加入遊戲' }));
-    expect(await screen.findByPlaceholderText('輸入遊戲ID加入現有遊戲')).toHaveValue('');
+    expect(await screen.findByPlaceholderText('輸入遊戲ID加入現有遊戲')).toHaveValue('game-1');
   });
 
-  test('FLOW-G2 缺口：匿名登入失敗時首頁沒有提示', async () => {
-    localStorage.clear();
+  test('FLOW-08 匿名登入失敗時首頁顯示提示（原 FLOW-G2）', async () => {
+    mockAuthUser = null;
     signInAnonymously.mockRejectedValue(new Error('offline'));
     openAt('/');
-    await waitFor(() => expect(console.error).toHaveBeenCalledWith('身份驗證錯誤:', expect.any(Error)));
-    expect(screen.queryByText(/身份驗證失敗/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('身份驗證失敗。請刷新頁面重試。');
+    expect(console.error).toHaveBeenCalledWith('身份驗證錯誤:', expect.any(Error));
   });
 });
 
@@ -120,10 +136,14 @@ describe('對局畫面', () => {
     expect(screen.getByRole('button', { name: '執行回合' })).toBeInTheDocument();
   });
 
-  test('FLOW-G3 缺口：畫面只檢查單張魔力，不檢查總和', async () => {
+  test('FLOW-09 選牌檢查魔力總和（原 FLOW-G3）', async () => {
     await openGame([alice({ mana: 30 }), bob()]);
     fireEvent.click(availableCard('橫掃'));
     fireEvent.click(availableCard('猛擊'));
+    expect(screen.getByText('已選擇卡牌 (1/3)')).toBeInTheDocument();
+    fireEvent.click(availableCard('橫掃'));
+    fireEvent.click(availableCard('猛擊'));
+    fireEvent.click(availableCard('前進1格'));
     expect(screen.getByText('已選擇卡牌 (2/3)')).toBeInTheDocument();
   });
 
@@ -134,11 +154,11 @@ describe('對局畫面', () => {
     expect(screen.getByRole('button', { name: '確認選擇' })).toBeDisabled();
   });
 
-  test('FLOW-G5 缺口：結束後按再玩一次會到空白頁', async () => {
+  test('FLOW-10 結束後按再玩一次回到選角頁（原 FLOW-G5）', async () => {
     await openGame([alice(), bob({ health: 0 })]);
     fireEvent.click(await screen.findByRole('button', { name: '再玩一次' }));
-    expect(window.location.hash).toBe('#/character-select');
-    await waitFor(() => expect(screen.getByRole('main')).toBeEmptyDOMElement());
+    expect(window.location.hash).toBe('#/select');
+    expect(await screen.findByPlaceholderText('輸入遊戲ID加入現有遊戲')).toBeInTheDocument();
   });
 
   test('FLOW-03 離開對局頁時取消訂閱', async () => {
@@ -154,9 +174,17 @@ describe('對局畫面', () => {
 });
 
 describe('管理頁', () => {
-  test('FLOW-G7 缺口：角色勝率是固定數字，不是對戰紀錄', async () => {
+  test('FLOW-11 角色勝率取自已結束對局（原 FLOW-G7）', async () => {
+    const finished = [
+      { creatorId: 'alice', creatorCharacter: 'warrior', opponentId: 'bob', opponentCharacter: 'mage', winner: 'alice' },
+      { creatorId: 'carol', creatorCharacter: 'warrior', opponentId: 'bob', opponentCharacter: 'rogue', winner: 'bob' }
+    ];
+    getDocs.mockResolvedValue({ docs: finished.map((data) => ({ id: 'g', data: () => data })), forEach: () => {} });
     openAt('/admin');
     fireEvent.click(await screen.findByRole('button', { name: '角色數據' }));
-    expect(screen.getByText('65.2%')).toBeInTheDocument();
+    const row = (name) => screen.getAllByText(name).map((cell) => cell.closest('tr')).find(Boolean);
+    expect(await screen.findByText('50.0%')).toBeInTheDocument();
+    expect(row('法師')).toHaveTextContent('010.0%');
+    expect(row('盜賊')).toHaveTextContent('10100.0%');
   });
 });

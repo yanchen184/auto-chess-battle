@@ -24,3 +24,6 @@ yarn-error.log*
 
 # firebase config
 src/firebase/config.js
+firebase-debug.log
+firestore-debug.log
+database-debug.log
