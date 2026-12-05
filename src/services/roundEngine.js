@@ -13,18 +13,21 @@ export const initBoardState = () =>
 
 const inBoard = (x, y) => x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
 
-// 玩家 1 從左側開始，方向是正常的；玩家 2 從右側開始，方向相反
+// 朝向依 src/utils/gameLogic.js：玩家 1 在左側面向右（+x），玩家 2 在右側面向左（−x）。
+// 前後沿 x 軸；左右沿 y 軸（y 向下增加，面向右時左手邊是 −y）。
+const facing = (playerNumber) => (playerNumber === 1 ? 1 : -1);
+
 export const calculateNewPosition = (currentPosition, card, playerNumber) => {
   if (!card || card.type !== 'movement') {
     return null;
   }
   const { x, y } = currentPosition;
-  const sign = playerNumber === 1 ? 1 : -1;
+  const sign = facing(playerNumber);
   const offsets = {
-    forward: [0, sign * card.range],
-    backward: [0, -sign * card.range],
-    left: [-sign * card.range, 0],
-    right: [sign * card.range, 0]
+    forward: [sign * card.range, 0],
+    backward: [-sign * card.range, 0],
+    left: [0, -sign * card.range],
+    right: [0, sign * card.range]
   };
   const offset = offsets[card.direction];
   if (!offset) {
@@ -47,21 +50,22 @@ export const calculateAttackEffect = (boardState, playerPosition, card, playerNu
   if (!card || card.type !== 'attack' || !card.pattern) {
     return [];
   }
+  // 3×3 範圍中心是自己所在格；第 0 列是面向的前方一格，第 0 欄是左手邊。
   const { x, y } = playerPosition;
+  const sign = facing(playerNumber);
+  const attackerId = inBoard(x, y) ? boardState[y][x].playerId : null;
   const affectedPositions = [];
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const patternY = playerNumber === 1 ? dy + 1 : 1 - dy;
-      const patternX = playerNumber === 1 ? dx + 1 : 1 - dx;
-      const targetX = x + dx;
-      const targetY = y + dy;
-      if (card.pattern[patternY]?.[patternX] === 1 && inBoard(targetX, targetY)) {
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      const targetX = x + sign * (1 - row);
+      const targetY = y + sign * (col - 1);
+      if (card.pattern[row]?.[col] === 1 && inBoard(targetX, targetY)) {
         const target = boardState[targetY][targetX];
         affectedPositions.push({
           x: targetX,
           y: targetY,
           damage: card.damage,
-          hit: target.playerId !== null && target.playerId !== playerPosition.id
+          hit: target.playerId !== null && target.playerId !== attackerId
         });
       }
     }
@@ -99,6 +103,13 @@ export const validateSelection = (player, cardIds) => {
     return '魔力不足';
   }
   return null;
+};
+
+// 回合結束回復角色初始魔力的一半（無條件捨去），不超過初始魔力。
+// 規則依 src/firebase/gameService.js finishTurn。
+export const recoverMana = (player) => {
+  const maxMana = getCharacterById(player.character)?.mana ?? player.mana;
+  return Math.min(player.mana + Math.floor(maxMana / 2), maxMana);
 };
 
 // 玩家編號依座位：建立者為 1、加入者為 2；沒有座位資料時依讀取順序
@@ -163,7 +174,7 @@ export const resolveRound = (gameData, selections, now = Date.now()) => {
   const gameOver = checkGameOver(players);
   playerIds.forEach((id) => {
     const { selectedCards, ...publicState } = players[id];
-    players[id] = { ...publicState, isReady: false };
+    players[id] = { ...publicState, mana: recoverMana(publicState), isReady: false };
   });
 
   return {

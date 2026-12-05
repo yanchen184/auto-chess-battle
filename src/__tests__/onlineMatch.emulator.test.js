@@ -124,7 +124,7 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
 
   test('ONLINE-07 一般回合結算：狀態回到 ready，回合紀錄寫入，私人出牌刪除', async () => {
     const game = await startedGame();
-    const live = await playRound(game.id, ['move_right_1'], ['move_right_1']);
+    const live = await playRound(game.id, ['move_forward_1'], ['move_forward_1']);
     expect(live).toMatchObject({ status: 'ready', currentRound: 1 });
     expect(live.players[ids.alice]).toMatchObject({ position: { x: 1, y: 2 }, isReady: false });
     expect(live.players[ids.bob].position).toEqual({ x: 3, y: 2 });
@@ -135,9 +135,9 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
   test('ONLINE-08 雙方同時執行回合只結算一次', async () => {
     const game = await startedGame();
     await as('bob');
-    await selectCards(game.id, ['move_right_1']);
+    await selectCards(game.id, ['move_forward_1']);
     await as('alice');
-    await selectCards(game.id, ['move_right_1']);
+    await selectCards(game.id, ['move_forward_1']);
     const results = await Promise.allSettled([executeRound(game.id), executeRound(game.id)]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     const live = await readRealtime(game.id);
@@ -158,23 +158,25 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
     expect(await countWhere('game_moves', 'broken-round')).toBe(0);
   });
 
-  test('ONLINE-10 從加入一路打到終局，兩個資料庫的結果一致', async () => {
+  // 只經由 functions 建立、加入、出牌與結算，不以管理員身分寫入對局
+  test('ONLINE-10 從開局自然打到終局，兩個資料庫的結果一致', async () => {
     const game = await startedGame();
-    await playRound(game.id, ['move_right_1'], ['move_right_1', 'move_forward_1']);
-    let live = await playRound(game.id, ['move_right_1'], ['move_right_1']);
-    expect(live.players[ids.alice].position).toEqual({ x: 2, y: 2 });
-    expect(live.players[ids.bob].position).toEqual({ x: 2, y: 1 });
+    let live = await playRound(game.id, ['move_forward_1'], ['move_forward_1']);
+    expect(live.players[ids.alice]).toMatchObject({ position: { x: 1, y: 2 }, mana: 80 });
+    expect(live.players[ids.bob]).toMatchObject({ position: { x: 3, y: 2 }, mana: 120 });
+
+    // 甲前進到 (2,2) 後重擊前方 (3,2)；乙火球打前方 (2,2)
+    live = await playRound(game.id, ['move_forward_1', 'attack_bash'], ['attack_fireball']);
+    expect(live.players[ids.alice]).toMatchObject({ position: { x: 2, y: 2 }, health: 85, mana: 80 });
+    expect(live.players[ids.bob]).toMatchObject({ health: 40, mana: 120 });
 
     live = await playRound(game.id, ['attack_bash'], ['attack_fireball']);
-    expect(live.players[ids.bob]).toMatchObject({ health: 40, mana: 65 });
-    expect(live.players[ids.alice]).toMatchObject({ health: 85, mana: 40 });
-
-    live = await playRound(game.id, ['attack_bash'], ['attack_fireball']);
-    expect(live).toMatchObject({ status: 'finished', winner: ids.alice, currentRound: 4 });
+    expect(live).toMatchObject({ status: 'finished', winner: ids.alice, currentRound: 3 });
     expect(live.players[ids.bob].health).toBe(0);
+    expect(live.players[ids.alice].health).toBe(50);
     expect(await readDoc(game.id)).toMatchObject({ status: 'finished', winner: ids.alice });
     expect(await countWhere('game_history', game.id)).toBe(1);
-    expect(await countWhere('game_moves', game.id)).toBe(4);
+    expect(await countWhere('game_moves', game.id)).toBe(3);
     await expect(selectCards(game.id, ['move_left_1'])).rejects.toThrow('目前不能選牌');
     await expect(executeRound(game.id)).rejects.toThrow(ROUND_CLOSED);
     await expect(set(ref(realtimeDb, `games/${game.id}/status`), 'ready')).rejects.toThrow(RTDB_DENIED);
@@ -198,6 +200,30 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
     expect(live.players[ids.bob].isReady).toBe(true);
     expect(live.players[ids.bob]).not.toHaveProperty('selectedCards');
     await expect(readSecret(game.id, ids.bob)).rejects.toThrow(RTDB_DENIED);
+  });
+
+  test('ONLINE-20 對局中途斷線重連：位置、生命、魔力、回合與自己的出牌都保留，並能接著打完', async () => {
+    const game = await startedGame();
+    await playRound(game.id, ['move_forward_1'], ['move_forward_1']);
+    await playRound(game.id, ['move_forward_1', 'attack_bash'], ['attack_fireball']);
+
+    await as('bob');
+    await selectCards(game.id, ['attack_fireball']);
+    goOffline(realtimeDb);
+    goOnline(realtimeDb);
+    expect(await readSecret(game.id, ids.bob)).toEqual({ round: 2, cards: ['attack_fireball'] });
+
+    await as('alice');
+    goOffline(realtimeDb);
+    goOnline(realtimeDb);
+    const resumed = await readRealtime(game.id);
+    expect(resumed).toMatchObject({ status: 'ready', currentRound: 2 });
+    expect(resumed.players[ids.alice]).toMatchObject({ position: { x: 2, y: 2 }, health: 85, mana: 80, isReady: false });
+    expect(resumed.players[ids.bob]).toMatchObject({ position: { x: 3, y: 2 }, health: 40, mana: 120, isReady: true });
+
+    await selectCards(game.id, ['attack_bash']);
+    await executeRound(game.id);
+    expect(await readRealtime(game.id)).toMatchObject({ status: 'finished', winner: ids.alice });
   });
 
   test('ONLINE-12 未登入：不能讀寫對局，也不能呼叫伺服器或新增紀錄', async () => {

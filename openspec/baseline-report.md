@@ -1,5 +1,36 @@
 # 自走棋現況基線
 
+## 2026-12-06 朝向與魔力回復
+
+**前進改為朝向對手、攻擊與前進同方向、每回合回復一半初始魔力；兩人在模擬器從開局自然打到終局，沒有以管理員身分改資料。RULE-G2、G3、ROUND-G6 已修正。未部署。**
+
+根因：
+- RULE-G2：`calculateNewPosition` 讓前進沿 y 軸（玩家 1 往 +y、玩家 2 往 −y），但雙方在 x 軸兩端 (0,2)、(4,2)，前進不會靠近對手。
+- RULE-G3：`calculateAttackEffect` 的圖形第 0 列對應玩家 1 的 −y、玩家 2 的 +y，與前進方向相反，也不朝向 x 軸上的對手。
+- ROUND-G6：`resolveRound` 沒有回復魔力的步驟；所有卡都要魔力，魔力用完後就不能出牌。
+
+| 規則 | 實作 | 來源 |
+|---|---|---|
+| 朝向 | 玩家 1 面向 +x、玩家 2 面向 −x；左右沿 y 軸 | 舊程式 `src/utils/gameLogic.js` `calculateMovement`（未被引用） |
+| 攻擊圖形 | 3×3 中心是自己所在格，第 0 列是前方一格 | 依卡牌說明推定；舊程式 `calculateAttackEffect` 會再往前推一格，與「正前方一格」「周圍」不符，未採用 |
+| 魔力回復 | 每回合結算後 +floor(初始魔力 / 2)，不超過初始魔力，終局回合也回復 | 舊程式 `src/firebase/gameService.js` `finishTurn`；舊程式上限退回 100，改用角色初始魔力 |
+| 攻擊紀錄 | 攻擊範圍內自己所在格 `hit` 為 false（原本為 true，傷害本來就不算） | ROUND-12 |
+
+README 只寫「5x5棋盤，玩家從棋盤兩側開始」，沒有朝向與魔力回復的規則；原始設計文件未找到。以上是依舊程式與卡牌說明推定，規則以尊上決定為準。
+
+| 驗證 | 結果 |
+|---|---|
+| `npm run test:emulator` | ✅ 60／60 通過，其中 5 項是保留的缺口測試（RULE-G1、G4、G5、ROUND-G4、FLOW-G4） |
+| ONLINE-10 | ✅ 只用 callable，3 回合打到終局：兩個資料庫 finished、勝者相同，`game_moves` 3 筆、`game_history` 1 筆 |
+| ONLINE-20 | ✅ 2 回合後雙方斷線重連，狀態與出牌還原，繼續打到終局 |
+| `CI=true PUBLIC_URL=. npm run build`、`node --check functions/index.js`、OpenSpec strict validation | ✅ |
+| 瀏覽器：桌面 Alice（戰士）對 375×812 Bob（法師） | ✅ 第 1 回合雙方前進；第 2 回合 Alice 前進＋猛擊＋直線斬擊、Bob 火球；Bob 確認後重新整理，選牌與「已確認」還原，Alice 重新整理只看到 Bob 已準備；第 3 回合 Alice 猛擊獲勝（Alice 50／120、Bob 0／80）；`evidence/natural-match/01～08` |
+| 資料庫 | ✅ 見下圖：finished、勝者 Alice、`selectedCards` 不存在、`gameSecrets` 已刪、`game_moves` 3 筆、`game_history` 1 筆 |
+
+![自然對局後的資料庫查詢](evidence/natural-match/09-db-evidence.png)
+
+仍是缺口：RULE-G1、G4、G5、ROUND-G4、FLOW-G4（未改）；卡牌箭頭圖示沒有依面向轉向。
+
 ## 2026-12-06 伺服器權威結算
 
 **建立、加入、選牌與結算改由 Cloud Functions 以管理員身分寫入，客戶端對 `games`、`gameSecrets` 與 Firestore 對局紀錄都沒有寫入權；出牌存在只有本人能讀的 `gameSecrets/{gameId}/{uid}`。ONLINE-G6、G7 與 ROUND-G1～G3 已修正。規則與 functions 未部署。**
@@ -201,4 +232,4 @@ npx -y @fission-ai/openspec@2.3.0 validate --specs --strict --no-interactive
 
 1. 確認 main 是否為要保留的正式版。
 2. 決定網站是否重新上線，以及部署位置。
-3. 決定規則以說明或程式為準：抽牌數、前進方向、平手、魔力回復。
+3. 決定規則以說明或程式為準：抽牌數、平手、「前方兩格」攻擊距離；確認依舊程式推定的朝向與魔力回復（見本檔最上方）。

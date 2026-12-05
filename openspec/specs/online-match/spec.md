@@ -48,12 +48,16 @@
 - **THEN** 回傳錯誤，不寫入任何資料，狀態維持 ready
 
 #### Scenario: 打到終局（ONLINE-10）
-- **WHEN** 從加入一路打到一方生命歸零
+- **WHEN** 從開局起只用 callable 出牌，不以管理員身分改資料，一路打到一方生命歸零
 - **THEN** 兩個資料庫都是 finished 且勝者相同，`game_history` 1 筆、`game_moves` 每回合 1 筆；之後不能再執行回合
 
 #### Scenario: 斷線重連（ONLINE-11）
 - **WHEN** 玩家確認選牌後斷線再重新連線
 - **THEN** 讀得到自己的出牌與對手的準備狀態；讀取對手出牌被拒
+
+#### Scenario: 對局中途重連後打完（ONLINE-20）
+- **WHEN** 打完 2 回合後，一方確認選牌再斷線重連，另一方也斷線重連
+- **THEN** 雙方讀到的回合數、位置、生命、魔力與準備狀態和斷線前相同，出牌者讀得到自己的出牌；之後繼續出牌可打到終局
 
 #### Scenario: 伺服器檢查出牌（ONLINE-16）
 - **WHEN** 送出魔力不足、屬於其他角色或超過 3 張的出牌
@@ -98,12 +102,14 @@ repo 的規則檔 SHALL 以 Firebase Auth 的 uid 判斷房間成員，所有寫
 
 | 條件 | 證據 | 狀態 |
 |---|---|---|
-| ONLINE-01～19 | `src/__tests__/onlineMatch.emulator.test.js`（Auth、Firestore、Realtime Database、Functions 模擬器，`npm run test:emulator`） | 通過 |
-| 兩人瀏覽器對局到終局、重連還原選牌、惡意成員以自己的 ID token 讀寫被拒、DB 查詢 | 兩個 Chromium 頁面連本機模擬器；`openspec/evidence/server-authority/` | 通過 |
+| ONLINE-01～20 | `src/__tests__/onlineMatch.emulator.test.js`（Auth、Firestore、Realtime Database、Functions 模擬器，`npm run test:emulator`） | 通過 |
+| 兩人瀏覽器從開局自然打到終局（桌面戰士對 375×812 法師，3 回合），中途雙方重新整理後狀態還原，DB 查詢 | 兩個 Chromium 頁面連本機模擬器，未以管理員身分寫入；`openspec/evidence/natural-match/` | 通過 |
+| 惡意成員以自己的 ID token 讀寫被拒 | `openspec/evidence/server-authority/` | 通過 |
 | 兩人以匿名 uid 加入並打一回合；未帶身分讀取回傳 401 | `openspec/evidence/2026-12-06-access-rules-db.png` | 通過（改伺服器結算前） |
 
 - 規則檔與 functions 未部署；正式環境 `j70717-3800e` 目前的規則無法確認。部署 Cloud Functions 需要 Blaze 方案；規則與 functions 須一起部署，只部署規則會讓前端無法寫入。
 - Realtime Database 模擬器 instance 為 `demo-auto-chess`（`?ns=demo-auto-chess`）。
 - 讀規則得出、未實測：玩家 ID 不是 auth uid、或以客戶端寫入 `selectedCards` 的舊對局，套用新規則後無法繼續。
-- 瀏覽器終局截圖前，以模擬器管理員身分補魔力、把 Bob 生命設為 30 並移到 (0,1)，再由畫面操作打完；原因是魔力不回復（ROUND-G6）且移動、攻擊碰不到對手（RULE-G2、G3），自然對局到不了終局。
+- `openspec/evidence/server-authority/` 的終局截圖是修正朝向與魔力回復之前拍的，當時以模擬器管理員身分補資料才打到終局；自然對局的證據見 `openspec/evidence/natural-match/`。
+- ONLINE-09、ONLINE-16 是負向測試，仍以管理員身分先寫入資料，用來構造結算條件不成立與魔力不足的狀態。
 - 玩家編號依 `seat` 欄位；沒有 `seat` 的舊對局退回以 `Object.keys` 順序決定。

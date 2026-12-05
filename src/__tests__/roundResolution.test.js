@@ -14,12 +14,13 @@ const alice = (overrides) => player('alice', 'warrior', overrides);
 const bob = (overrides) => player('bob', 'mage', { position: { x: 4, y: 2 }, ...overrides });
 
 describe('回合結算', () => {
-  test('ROUND-01 先移動再攻擊，並扣除魔力與生命值', () => {
+  test('ROUND-01 先移動再攻擊，扣除魔力與生命值後回復魔力', () => {
     const result = play([
-      alice({ position: { x: 2, y: 3 }, selectedCards: ['attack_straight_line', 'move_right_1'] }),
+      alice({ position: { x: 1, y: 2 }, mana: 40, selectedCards: ['attack_straight_line', 'move_forward_1'] }),
       bob({ position: { x: 3, y: 2 } })
     ]);
-    expect(result.players.alice).toMatchObject({ position: { x: 3, y: 3 }, mana: 45 });
+    // 40 − 10 − 25 = 5，回合結束回復 floor(80 / 2) = 40
+    expect(result.players.alice).toMatchObject({ position: { x: 2, y: 2 }, mana: 45 });
     expect(result.players.bob.health).toBe(50);
   });
 
@@ -32,7 +33,7 @@ describe('回合結算', () => {
 
   test('ROUND-03 生命值歸零後對局結束並記錄勝者', () => {
     const result = play([
-      alice({ position: { x: 3, y: 3 }, selectedCards: ['attack_straight_line'] }),
+      alice({ position: { x: 2, y: 2 }, selectedCards: ['attack_straight_line'] }),
       bob({ position: { x: 3, y: 2 }, health: 30 })
     ]);
     expect(result).toMatchObject({ status: 'finished', winner: 'alice' });
@@ -43,7 +44,7 @@ describe('回合結算', () => {
   });
 
   test('ROUND-05 玩家編號依座位，不受玩家 ID 排列順序影響', () => {
-    const middle = { seat: 1, position: { x: 2, y: 2 }, selectedCards: ['move_right_1'] };
+    const middle = { seat: 1, position: { x: 2, y: 2 }, selectedCards: ['move_forward_1'] };
     const first = play([alice(middle), bob({ seat: 2 })]);
     const second = play([bob({ seat: 2 }), alice(middle)]);
     expect(first.players.alice.position.x).toBe(3);
@@ -59,16 +60,41 @@ describe('回合結算', () => {
 
   test('ROUND-G4 缺口：先手能走進後手所在格，重疊後打不到先手', () => {
     const result = play([
-      alice({ position: { x: 3, y: 2 }, selectedCards: ['move_right_1'] }),
+      alice({ position: { x: 3, y: 2 }, selectedCards: ['move_forward_1'] }),
       bob({ selectedCards: ['attack_frost_nova', 'attack_straight_line'] })
     ]);
     expect(result.players.alice.position).toEqual(result.players.bob.position);
     expect(result.players.alice.health).toBe(120);
   });
 
-  test('ROUND-G6 缺口：魔力不會回復', () => {
-    const result = play([alice({ mana: 5 }), bob()]);
-    expect(result.players.alice.mana).toBe(5);
+  test('ROUND-10 回合結束回復初始魔力的一半，不超過初始魔力（原 ROUND-G6）', () => {
+    const low = play([alice({ mana: 5 }), bob({ mana: 100 })]);
+    expect(low.players.alice.mana).toBe(45);
+    expect(low.players.bob.mana).toBe(120);
+    const full = play([alice(), bob()]);
+    expect(full.players.alice.mana).toBe(80);
+  });
+
+  test('ROUND-11 終局回合也回復魔力', () => {
+    const result = play([
+      alice({ position: { x: 2, y: 2 }, mana: 25, selectedCards: ['attack_straight_line'] }),
+      bob({ position: { x: 3, y: 2 }, health: 30 })
+    ]);
+    expect(result).toMatchObject({ status: 'finished', winner: 'alice' });
+    expect(result.players.alice.mana).toBe(40);
+  });
+
+  test('ROUND-12 攻擊紀錄中自己所在格不算命中', () => {
+    const result = play([
+      alice({ position: { x: 2, y: 2 }, selectedCards: ['attack_straight_line'] }),
+      bob({ position: { x: 3, y: 2 } })
+    ]);
+    const [attack] = result.moveHistory[0].actions;
+    expect(attack.affectedPositions).toEqual([
+      expect.objectContaining({ x: 3, y: 2, hit: true }),
+      expect.objectContaining({ x: 2, y: 2, hit: false })
+    ]);
+    expect(result.players.alice.health).toBe(120);
   });
 });
 

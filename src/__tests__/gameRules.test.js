@@ -6,6 +6,7 @@ import {
   drawCardsForPlayer,
   isValidMove
 } from '../services/gameService';
+import { calculateNewPosition } from '../services/roundEngine';
 import { boardWith, emptyBoard } from '../testSupport/gameFixtures';
 
 jest.mock('../firebase/config', () => ({ db: {}, realtimeDb: {} }));
@@ -45,10 +46,10 @@ describe('角色與卡牌', () => {
 
 describe('移動與攻擊範圍', () => {
   test('RULE-04 不能移出棋盤，也不能移到有人的格子', () => {
-    const right = getCardById('move_right_1');
-    expect(isValidMove(emptyBoard(), CENTER, right, 1)).toBe(true);
-    expect(isValidMove(emptyBoard(), { x: 4, y: 2 }, right, 1)).toBe(false);
-    expect(isValidMove(boardWith({ bob: { x: 3, y: 2 } }), CENTER, right, 1)).toBe(false);
+    const forward = getCardById('move_forward_1');
+    expect(isValidMove(emptyBoard(), CENTER, forward, 1)).toBe(true);
+    expect(isValidMove(emptyBoard(), { x: 4, y: 2 }, forward, 1)).toBe(false);
+    expect(isValidMove(boardWith({ bob: { x: 3, y: 2 } }), CENTER, forward, 1)).toBe(false);
   });
 
   test('RULE-05 冰霜新星打周圍 8 格，棋盤外的格子不計', () => {
@@ -62,23 +63,41 @@ describe('移動與攻擊範圍', () => {
     expect(corner).toHaveLength(3);
   });
 
-  test('RULE-G2 缺口：前進是上下移動，不會靠近左右兩端的對手', () => {
-    const forward = getCardById('move_forward_1');
-    const blockedBelow = boardWith({ bob: { x: 2, y: 3 } });
-    const blockedRight = boardWith({ bob: { x: 3, y: 2 } });
-    expect(isValidMove(blockedBelow, CENTER, forward, 1)).toBe(false);
-    expect(isValidMove(blockedRight, CENTER, forward, 1)).toBe(true);
+  test('RULE-07 前進朝向對手：玩家 1 往右、玩家 2 往左（原 RULE-G2）', () => {
+    const at = (cardId, playerNumber) =>
+      calculateNewPosition(CENTER, getCardById(cardId), playerNumber);
+    expect(at('move_forward_1', 1)).toEqual({ x: 3, y: 2 });
+    expect(at('move_forward_1', 2)).toEqual({ x: 1, y: 2 });
+    expect(at('move_backward_1', 1)).toEqual({ x: 1, y: 2 });
+    expect(at('move_backward_1', 2)).toEqual({ x: 3, y: 2 });
+    expect(at('move_left_1', 1)).toEqual({ x: 2, y: 1 });
+    expect(at('move_right_1', 1)).toEqual({ x: 2, y: 3 });
+    expect(at('move_left_1', 2)).toEqual({ x: 2, y: 3 });
+    expect(at('move_right_1', 2)).toEqual({ x: 2, y: 1 });
+    expect(isValidMove(boardWith({ bob: { x: 3, y: 2 } }), CENTER, getCardById('move_forward_1'), 1)).toBe(false);
   });
 
-  test('RULE-G3 缺口：前進往下，前方攻擊卻往上，兩位玩家都相反', () => {
-    expect(hits('attack_straight_line', 1)).toContain('2,1');
-    expect(hits('attack_straight_line', 1)).not.toContain('2,3');
-    expect(hits('attack_straight_line', 2)).toContain('2,3');
-    expect(hits('attack_straight_line', 2)).not.toContain('2,1');
+  test('RULE-08 前方攻擊與前進同方向（原 RULE-G3）', () => {
+    expect(hits('attack_bash', 1)).toEqual(['3,2']);
+    expect(hits('attack_bash', 2)).toEqual(['1,2']);
+    expect(hits('attack_sweep', 1).sort()).toEqual(['2,2', '3,1', '3,2', '3,3']);
+    expect(hits('attack_sweep', 2).sort()).toEqual(['1,1', '1,2', '1,3', '2,2']);
+  });
+
+  test('RULE-09 起始位置前進兩次後，前方攻擊打得到對手', () => {
+    const p1 = { x: 0, y: 2 };
+    const p2 = { x: 4, y: 2 };
+    const p1Next = calculateNewPosition(p1, getCardById('move_forward_1'), 1);
+    const p2Next = calculateNewPosition(p2, getCardById('move_forward_2'), 2);
+    expect([p1Next, p2Next]).toEqual([{ x: 1, y: 2 }, { x: 2, y: 2 }]);
+    const board = boardWith({ alice: p1Next, bob: p2Next });
+    const bash = calculateAttackEffect(board, p1Next, getCardById('attack_bash'), 1);
+    expect(bash).toEqual([expect.objectContaining({ x: 2, y: 2, hit: true })]);
   });
 
   test('RULE-G4 缺口：直線斬擊寫前方兩格，其中一格是自己所在格', () => {
-    expect(hits('attack_straight_line', 1).sort()).toEqual(['2,1', '2,2']);
+    expect(hits('attack_straight_line', 1).sort()).toEqual(['2,2', '3,2']);
+    expect(hits('attack_straight_line', 2).sort()).toEqual(['1,2', '2,2']);
   });
 });
 
