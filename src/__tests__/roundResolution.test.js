@@ -1,5 +1,5 @@
 import { addDoc, updateDoc } from 'firebase/firestore';
-import { get, update } from 'firebase/database';
+import { get, runTransaction, update } from 'firebase/database';
 import { executeRound } from '../services/gameService';
 import { match, player } from '../testSupport/gameFixtures';
 
@@ -9,6 +9,7 @@ jest.mock('firebase/database');
 
 // 以記憶體中的對局執行一回合，回傳寫回資料庫的內容。
 const play = async (players, overrides) => {
+  runTransaction.mockResolvedValue({ committed: true, snapshot: { val: () => 'executing' } });
   get.mockResolvedValue({ exists: () => true, val: () => match(players, overrides) });
   update.mockResolvedValue();
   updateDoc.mockResolvedValue();
@@ -81,12 +82,12 @@ describe('回合結算', () => {
     expect(result.players.alice.health).toBe(120);
   });
 
-  test('ROUND-G5 缺口：同一位建立者，玩家 ID 排序不同，右移方向就相反', async () => {
-    const middle = { position: { x: 2, y: 2 }, selectedCards: ['move_right_1'] };
-    const first = await play([alice(middle), bob()]);
-    const second = await play([bob(), alice(middle)]);
+  test('ROUND-05 玩家編號依座位，不受玩家 ID 排列順序影響', async () => {
+    const middle = { seat: 1, position: { x: 2, y: 2 }, selectedCards: ['move_right_1'] };
+    const first = await play([alice(middle), bob({ seat: 2 })]);
+    const second = await play([bob({ seat: 2 }), alice(middle)]);
     expect(first.players.alice.position.x).toBe(3);
-    expect(second.players.alice.position.x).toBe(1);
+    expect(second.players.alice.position.x).toBe(3);
   });
 
   test('ROUND-G6 缺口：魔力不會回復', async () => {

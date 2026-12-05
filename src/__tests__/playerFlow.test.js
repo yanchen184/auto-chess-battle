@@ -1,13 +1,12 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { signInAnonymously } from 'firebase/auth';
 import App from '../App';
 import {
   createGame,
   drawCardsForPlayer,
   getGame,
-  subscribeToGame,
-  subscribeToGameDoc
+  subscribeToGame
 } from '../services/gameService';
 import { match, player } from '../testSupport/gameFixtures';
 
@@ -24,8 +23,7 @@ jest.mock('../services/gameService', () => ({
   createGame: jest.fn(),
   drawCardsForPlayer: jest.fn(),
   getGame: jest.fn(),
-  subscribeToGame: jest.fn(),
-  subscribeToGameDoc: jest.fn()
+  subscribeToGame: jest.fn()
 }));
 
 const { drawCardsForPlayer: drawFromPool } = jest.requireActual('../services/gameService');
@@ -42,6 +40,7 @@ const openGame = async (players, overrides) => {
   });
   openAt('/game/game-1');
   await screen.findByText('可用卡牌');
+  await screen.findAllByText('猛擊');
 };
 
 const availableCard = (name) => screen.getAllByText(name).pop();
@@ -53,7 +52,6 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   localStorage.setItem('gameUser', JSON.stringify({ id: 'alice', name: 'Alice' }));
   drawCardsForPlayer.mockImplementation(drawFromPool);
-  subscribeToGameDoc.mockReturnValue(() => {});
   getGame.mockResolvedValue({ id: 'game-1', creatorId: 'alice', creatorCharacter: 'warrior' });
 });
 
@@ -102,6 +100,26 @@ describe('對局畫面', () => {
     expect(screen.getByText('已選擇卡牌 (2/3)')).toBeInTheDocument();
   });
 
+  test('FLOW-04 進入下一回合時清空上一回合的選牌', async () => {
+    let push;
+    subscribeToGame.mockImplementation((gameId, onChange) => {
+      push = onChange;
+      onChange(match([alice(), bob()]));
+      return () => {};
+    });
+    openAt('/game/game-1');
+    fireEvent.click((await screen.findAllByText('猛擊')).pop());
+    expect(screen.getByText('已選擇卡牌 (1/3)')).toBeInTheDocument();
+    act(() => push(match([alice(), bob()], { currentRound: 1 })));
+    expect(await screen.findByText('已選擇卡牌 (0/3)')).toBeInTheDocument();
+  });
+
+  test('FLOW-05 雙方都確認後顯示可以執行回合', async () => {
+    await openGame([alice({ isReady: true, selectedCards: ['move_right_1'] }), bob()]);
+    expect(screen.getByText('雙方已確認，可以執行回合')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '執行回合' })).toBeInTheDocument();
+  });
+
   test('FLOW-G3 缺口：畫面只檢查單張魔力，不檢查總和', async () => {
     await openGame([alice({ mana: 30 }), bob()]);
     fireEvent.click(availableCard('橫掃'));
@@ -123,15 +141,15 @@ describe('對局畫面', () => {
     await waitFor(() => expect(screen.getByRole('main')).toBeEmptyDOMElement());
   });
 
-  test('FLOW-G6 缺口：離開對局頁後仍在訂閱對局', async () => {
+  test('FLOW-03 離開對局頁時取消訂閱', async () => {
     const stop = jest.fn();
     subscribeToGame.mockReturnValue(stop);
     openAt('/game/game-1');
     await screen.findByRole('button', { name: '複製' });
     window.location.hash = '#/';
     await screen.findByLabelText('玩家名稱');
-    expect(subscribeToGame).toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
+    expect(subscribeToGame).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });
 

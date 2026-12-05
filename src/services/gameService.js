@@ -5,13 +5,21 @@ import {
   getDoc, 
   updateDoc, 
   onSnapshot,
+  runTransaction,
   serverTimestamp,
   query,
   where,
   orderBy,
   limit
 } from 'firebase/firestore';
-import { ref, set, onValue, update, get } from 'firebase/database';
+import {
+  ref,
+  set,
+  onValue,
+  update,
+  get,
+  runTransaction as runRealtimeTransaction
+} from 'firebase/database';
 import { db, realtimeDb } from '../firebase/config';
 import { getCardById } from '../models/cards';
 import { getCharacterById } from '../models/characters';
@@ -59,6 +67,7 @@ export const createGame = async (gameData) => {
           name: gameData.creatorName,
           character: gameData.creatorCharacter,
           characterData: characterData,
+          seat: 1,
           position: { x: 0, y: 2 }, // 左側中間位置
           health: characterData.health,
           mana: characterData.mana,
@@ -80,60 +89,64 @@ export const createGame = async (gameData) => {
   }
 };
 
-// 加入現有遊戲
+// 加入現有遊戲；同一位對手重複加入時視為重新連線
 export const joinGame = async (gameId, playerData) => {
   try {
-    // 檢查遊戲是否存在
     const gameRef = doc(db, GAMES_COLLECTION, gameId);
-    const gameSnapshot = await getDoc(gameRef);
-    
-    if (!gameSnapshot.exists()) {
-      throw new Error('遊戲不存在');
-    }
-    
-    const gameData = gameSnapshot.data();
-    
-    // 檢查遊戲狀態
-    if (gameData.status !== 'waiting') {
-      throw new Error('遊戲已開始或已結束');
-    }
-    
-    // 檢查是否已經加入過遊戲
-    if (gameData.creatorId === playerData.playerId) {
-      throw new Error('你已經加入了這個遊戲');
-    }
-    
-    // 更新Firestore中的遊戲資料
-    await updateDoc(gameRef, {
-      opponentId: playerData.playerId,
-      opponentName: playerData.playerName,
-      opponentCharacter: playerData.playerCharacter,
-      status: 'ready', // 遊戲準備開始
-      updatedAt: serverTimestamp()
+
+    const { rejoin } = await runTransaction(db, async (transaction) => {
+      const gameSnapshot = await transaction.get(gameRef);
+
+      if (!gameSnapshot.exists()) {
+        throw new Error('遊戲不存在');
+      }
+
+      const gameData = gameSnapshot.data();
+
+      if (gameData.creatorId === playerData.playerId) {
+        throw new Error('你已經加入了這個遊戲');
+      }
+
+      if (gameData.opponentId === playerData.playerId) {
+        return { rejoin: true };
+      }
+
+      if (gameData.status !== 'waiting') {
+        throw new Error('遊戲已開始或已結束');
+      }
+
+      transaction.update(gameRef, {
+        opponentId: playerData.playerId,
+        opponentName: playerData.playerName,
+        opponentCharacter: playerData.playerCharacter,
+        status: 'ready',
+        updatedAt: serverTimestamp()
+      });
+      return { rejoin: false };
     });
-    
-    // 更新實時資料庫中的遊戲狀態
-    const rtGameRef = ref(realtimeDb, `games/${gameId}`);
-    const characterData = getCharacterById(playerData.playerCharacter);
-    
-    // 添加第二個玩家並更新遊戲狀態
-    await update(rtGameRef, {
-      status: 'ready',
-      [`players.${playerData.playerId}`]: {
-        id: playerData.playerId,
-        name: playerData.playerName,
-        character: playerData.playerCharacter,
-        characterData: characterData,
-        position: { x: 4, y: 2 }, // 右側中間位置
-        health: characterData.health,
-        mana: characterData.mana,
-        selectedCards: [],
-        isReady: false
-      },
-      lastUpdate: Date.now()
-    });
-    
-    // 獲取更新後的遊戲資料
+
+    if (!rejoin) {
+      const characterData = getCharacterById(playerData.playerCharacter);
+
+      // Realtime Database 的多路徑更新以「/」分隔路徑
+      await update(ref(realtimeDb, `games/${gameId}`), {
+        status: 'ready',
+        [`players/${playerData.playerId}`]: {
+          id: playerData.playerId,
+          name: playerData.playerName,
+          character: playerData.playerCharacter,
+          characterData: characterData,
+          seat: 2,
+          position: { x: 4, y: 2 }, // 右側中間位置
+          health: characterData.health,
+          mana: characterData.mana,
+          selectedCards: [],
+          isReady: false
+        },
+        lastUpdate: Date.now()
+      });
+    }
+
     const updatedGameSnapshot = await getDoc(gameRef);
     return {
       id: gameId,
@@ -201,8 +214,8 @@ export const selectCards = async (gameId, playerId, cardIds) => {
     
     // 更新玩家選擇的卡牌和準備狀態
     await update(rtGameRef, {
-      [`players.${playerId}.selectedCards`]: cardIds,
-      [`players.${playerId}.isReady`]: true,
+      [`players/${playerId}/selectedCards`]: cardIds,
+      [`players/${playerId}/isReady`]: true,
       lastUpdate: Date.now()
     });
     
@@ -213,41 +226,45 @@ export const selectCards = async (gameId, playerId, cardIds) => {
   }
 };
 
+// 把狀態從 ready 改成 executing；只有成功改到的那一方負責結算。
+// 交易第一次執行時拿到的是本機快取，可能是 null；回傳 null 會讓伺服器以實際值重跑。
+const claimRound = async (gameId) => {
+  const statusRef = ref(realtimeDb, `games/${gameId}/status`);
+  const result = await runRealtimeTransaction(statusRef, (status) => {
+    if (status === 'ready') return 'executing';
+    if (status === null) return null;
+    return undefined;
+  });
+  return result.committed && result.snapshot.val() === 'executing';
+};
+
 // 執行回合
 export const executeRound = async (gameId) => {
+  const rtGameRef = ref(realtimeDb, `games/${gameId}`);
+  let claimed = false;
+
   try {
-    const rtGameRef = ref(realtimeDb, `games/${gameId}`);
-    
-    // 獲取當前遊戲狀態
-    const snapshot = await get(rtGameRef);
-    if (!snapshot.exists()) {
-      throw new Error('遊戲不存在');
+    claimed = await claimRound(gameId);
+    if (!claimed) {
+      throw new Error('遊戲不存在、回合已在執行或遊戲已結束');
     }
     
+    // 取得狀態後才讀資料，避免用到對方已結算前的舊資料
+    const snapshot = await get(rtGameRef);
     const gameData = snapshot.val();
-    const playerIds = Object.keys(gameData.players);
+    // 玩家編號依座位：建立者為 1、加入者為 2；沒有座位資料時依讀取順序
+    const players = gameData.players || {};
+    const seatOf = (id) => players[id].seat || Object.keys(players).indexOf(id) + 1;
+    const playerIds = Object.keys(players).sort((a, b) => seatOf(a) - seatOf(b));
     
     if (playerIds.length !== 2) {
       throw new Error('需要兩名玩家');
     }
     
-    // 更新遊戲狀態為執行中
-    await update(rtGameRef, {
-      status: 'executing',
-      lastUpdate: Date.now()
-    });
-    
     // 處理所有移動卡牌
     const moves = [];
-    const newBoardState = JSON.parse(JSON.stringify(gameData.boardState));
-    
-    // 重置棋盤上的玩家位置
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 5; x++) {
-        newBoardState[y][x].playerId = null;
-        newBoardState[y][x].entityType = null;
-      }
-    }
+    // Realtime Database 不保存 null，空棋盤讀回來是 undefined，因此每回合重建
+    const newBoardState = initBoardState();
     
     // 第一步：執行所有玩家的移動
     for (const playerId of playerIds) {
@@ -259,10 +276,10 @@ export const executeRound = async (gameId) => {
         const card = getCardById(cardId);
         if (card && card.type === 'movement') {
           // 根據卡牌計算新位置
-          const newPosition = calculateNewPosition(player.position, card, playerId === playerIds[0] ? 1 : 2);
+          const newPosition = calculateNewPosition(player.position, card, seatOf(playerId));
           
           // 如果移動有效
-          if (newPosition && isValidMove(newBoardState, player.position, card, playerId === playerIds[0] ? 1 : 2)) {
+          if (newPosition && isValidMove(newBoardState, player.position, card, seatOf(playerId))) {
             // 記錄移動
             moves.push({
               type: 'move',
@@ -304,7 +321,7 @@ export const executeRound = async (gameId) => {
             newBoardState, 
             player.position, 
             card, 
-            playerId === playerIds[0] ? 1 : 2
+            seatOf(playerId)
           );
           
           // 如果攻擊有效
@@ -373,7 +390,13 @@ export const executeRound = async (gameId) => {
     // 如果遊戲結束，記錄勝利者
     if (gameOverStatus.isOver) {
       updateData.winner = gameOverStatus.winner;
-      
+    }
+
+    // 更新實時數據庫
+    await update(rtGameRef, updateData);
+    claimed = false;
+
+    if (gameOverStatus.isOver) {
       // 更新Firestore文檔
       const gameRef = doc(db, GAMES_COLLECTION, gameId);
       await updateDoc(gameRef, {
@@ -392,9 +415,6 @@ export const executeRound = async (gameId) => {
       });
     }
     
-    // 更新實時數據庫
-    await update(rtGameRef, updateData);
-    
     // 記錄回合移動
     await addDoc(collection(db, GAME_MOVES_COLLECTION), {
       gameId,
@@ -411,6 +431,9 @@ export const executeRound = async (gameId) => {
     };
   } catch (error) {
     console.error('執行回合錯誤:', error);
+    if (claimed) {
+      await update(rtGameRef, { status: 'ready', lastUpdate: Date.now() });
+    }
     throw error;
   }
 };

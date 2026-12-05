@@ -1,8 +1,12 @@
 // Firebase configuration
 import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
-import { getDatabase } from 'firebase/database';
-import { getAuth } from 'firebase/auth';
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { getDatabase, connectDatabaseEmulator } from 'firebase/database';
+import { getAuth, connectAuthEmulator } from 'firebase/auth';
+
+// REACT_APP_FIREBASE_EMULATOR=true 時改連 firebase.emulators.json 的本機模擬器，不碰正式專案
+const useEmulator = process.env.REACT_APP_FIREBASE_EMULATOR === 'true';
+const EMULATOR_PROJECT_ID = 'demo-auto-chess';
 
 // Firebase 配置信息
 const firebaseConfig = {
@@ -15,14 +19,26 @@ const firebaseConfig = {
   appId: "1:1069494517672:web:1234567890abcdef" // 注意：這是一個預設值，因為web appId不在google-services.json中
 };
 
+const emulatorConfig = {
+  apiKey: 'demo',
+  authDomain: `${EMULATOR_PROJECT_ID}.firebaseapp.com`,
+  databaseURL: `http://127.0.0.1:19000?ns=${EMULATOR_PROJECT_ID}`,
+  projectId: EMULATOR_PROJECT_ID
+};
+
 // 初始化 Firebase
 let app, db, realtimeDb, auth;
 
 try {
-  app = initializeApp(firebaseConfig);
+  app = initializeApp(useEmulator ? emulatorConfig : firebaseConfig);
   db = getFirestore(app);
   realtimeDb = getDatabase(app);
   auth = getAuth(app);
+  if (useEmulator) {
+    connectFirestoreEmulator(db, '127.0.0.1', 18080);
+    connectDatabaseEmulator(realtimeDb, '127.0.0.1', 19000);
+    connectAuthEmulator(auth, 'http://127.0.0.1:19099', { disableWarnings: true });
+  }
   console.log('Firebase 初始化成功');
 } catch (error) {
   console.error('Firebase 初始化失敗:', error);

@@ -42,7 +42,8 @@
     ]
   },
   "devDependencies": {
-    "gh-pages": "^6.1.1"
+    "gh-pages": "^6.1.1",
+    "typescript": "4.9.5"
   },
   "homepage": "https://yanchen184.github.io/auto-chess-battle"
 }

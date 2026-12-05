@@ -33,15 +33,34 @@
 
 2. 安裝依賴：
    ```
-   npm install
+   npm ci
    ```
 
-3. 啟動開發服務器：
+3. 啟動開發服務器（連正式 Firebase，建立或加入遊戲會寫入正式資料）：
    ```
    npm start
    ```
 
 4. 在瀏覽器打開 [http://localhost:3000](http://localhost:3000)
+
+## 本機模擬器開發
+
+需要 Java 21 與 Firebase CLI。在 Git Bash 執行：
+
+1. 啟動模擬器（專案 `demo-auto-chess`，連接埠見 `firebase.emulators.json`）：
+   ```
+   firebase emulators:start --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database
+   ```
+
+2. 另開終端機，讓 app 連模擬器：
+   ```
+   REACT_APP_FIREBASE_EMULATOR=true npm start
+   ```
+
+3. 執行全部測試（自動啟動與關閉模擬器）：
+   ```
+   CI=true firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only firestore,database "npx react-scripts test --watchAll=false"
+   ```
 
 ## Firebase 配置
 
