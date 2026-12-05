@@ -1,11 +1,13 @@
 {
   "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
-  "database": { "rules": "database.rules.json" },
+  "database": [{ "instance": "demo-auto-chess", "rules": "database.rules.json" }],
+  "functions": { "source": "functions" },
   "emulators": {
     "singleProjectMode": true,
     "auth": { "host": "127.0.0.1", "port": 19099 },
     "firestore": { "host": "127.0.0.1", "port": 18080, "websocketPort": 18081 },
     "database": { "host": "127.0.0.1", "port": 19000 },
+    "functions": { "host": "127.0.0.1", "port": 15001 },
     "hub": { "host": "127.0.0.1", "port": 14400 },
     "logging": { "host": "127.0.0.1", "port": 14500 },
     "ui": { "enabled": false }

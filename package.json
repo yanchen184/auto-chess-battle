@@ -19,6 +19,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "test:emulator": "npm --prefix functions run sync && firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database,functions \"react-scripts test --watchAll=false\"",
     "eject": "react-scripts eject",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build"

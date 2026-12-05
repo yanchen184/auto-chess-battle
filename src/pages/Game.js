@@ -8,7 +8,8 @@ import CardSelection from '../components/game/CardSelection';
 import { AttackPatternLarge } from '../components/game/AttackPatternDisplay';
 import { 
   getGame, 
-  subscribeToGame, 
+  subscribeToGame,
+  subscribeToOwnSelection,
   drawCardsForPlayer,
   selectCards,
   executeRound,
@@ -16,6 +17,7 @@ import {
   // calculateAttackEffect,
   checkGameOver
 } from '../services/gameService';
+import { getCardById } from '../models/cards';
 
 // Styled Components
 const GameContainer = styled.div`
@@ -191,6 +193,7 @@ const Game = () => {
   // 卡牌選擇
   const [availableCards, setAvailableCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
+  const [ownSelection, setOwnSelection] = useState(null);
   
   // 遊戲邏輯
   const [round, setRound] = useState(0);
@@ -264,6 +267,20 @@ const Game = () => {
     setSelectedCards([]);
     setActionError(null);
   }, [myCharacter, round]);
+
+  // 已確認的出牌存在只有本人能讀的 gameSecrets；重新整理後由此還原
+  useEffect(() => {
+    if (!gameId || !playerId) {
+      return undefined;
+    }
+    return subscribeToOwnSelection(gameId, playerId, setOwnSelection);
+  }, [gameId, playerId]);
+
+  useEffect(() => {
+    if (ownSelection?.round === round && Array.isArray(ownSelection.cards)) {
+      setSelectedCards(ownSelection.cards.map(getCardById).filter(Boolean));
+    }
+  }, [ownSelection, round]);
   
   // 當選擇卡牌時
   const handleSelectCard = (card) => {
@@ -293,10 +310,10 @@ const Game = () => {
       const cardIds = selectedCards.map(card => card.id);
       
       setActionError(null);
-      await selectCards(gameId, currentPlayer.id, cardIds);
+      await selectCards(gameId, cardIds);
     } catch (error) {
       console.error('確認卡牌選擇錯誤:', error);
-      setActionError('提交卡牌選擇失敗，請重試');
+      setActionError(`提交卡牌選擇失敗：${error.message}`);
     }
   };
   

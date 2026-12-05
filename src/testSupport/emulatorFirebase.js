@@ -9,6 +9,7 @@ import {
   signInWithEmailAndPassword,
   signOut as signOutUser
 } from 'firebase/auth';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 
 export const emulatorsRunning = Boolean(
   process.env.FIRESTORE_EMULATOR_HOST &&
@@ -18,6 +19,8 @@ export const emulatorsRunning = Boolean(
 
 const PROJECT_ID = 'demo-auto-chess';
 const PASSWORD = 'emulator-only';
+// firebase.emulators.json 的 functions 埠
+const FUNCTIONS_PORT = 15001;
 
 const splitHost = (value) => {
   const [host, port] = value.split(':');
@@ -28,7 +31,7 @@ const connect = () => {
   const app = initializeApp({
     projectId: PROJECT_ID,
     apiKey: 'demo',
-    databaseURL: `http://127.0.0.1:19000?ns=${PROJECT_ID}-default-rtdb`
+    databaseURL: `http://127.0.0.1:19000?ns=${PROJECT_ID}`
   });
   const db = getFirestore(app);
   const realtimeDb = getDatabase(app);
@@ -36,14 +39,16 @@ const connect = () => {
   connectFirestoreEmulator(db, ...splitHost(process.env.FIRESTORE_EMULATOR_HOST));
   connectDatabaseEmulator(realtimeDb, ...splitHost(process.env.FIREBASE_DATABASE_EMULATOR_HOST));
   connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, { disableWarnings: true });
-  return { app, db, realtimeDb, auth };
+  const functions = getFunctions(app);
+  connectFunctionsEmulator(functions, '127.0.0.1', FUNCTIONS_PORT);
+  return { app, db, realtimeDb, auth, functions };
 };
 
 const connection = emulatorsRunning
   ? connect()
-  : { app: null, db: null, realtimeDb: null, auth: null };
+  : { app: null, db: null, realtimeDb: null, auth: null, functions: null };
 
-export const { db, realtimeDb, auth } = connection;
+export const { db, realtimeDb, auth, functions } = connection;
 export const disconnect = () => (connection.app ? deleteApp(connection.app) : Promise.resolve());
 
 // 以固定 email 登入模擬器帳號，第一次使用時建立；回傳 uid
@@ -70,7 +75,7 @@ export const writeRealtimeAsOwner = (path, value) =>
         port,
         method: 'PUT',
         agent: false,
-        path: `/${path}.json?ns=${PROJECT_ID}-default-rtdb`,
+        path: `/${path}.json?ns=${PROJECT_ID}`,
         headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json', Connection: 'close' }
       },
       (response) => {

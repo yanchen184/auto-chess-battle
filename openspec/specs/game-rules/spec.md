@@ -77,20 +77,28 @@
 - **WHEN** 使用說明為「前方兩格」的直線斬擊
 - **THEN** 其中一格是自己所在格
 
-### Requirement: 缺口：結算時沒有檢查出牌條件
-目前結算 SHALL 接受不合法的出牌與準備狀態。
+### Requirement: 出牌條件檢查
+`src/services/roundEngine.js` 的出牌檢查 SHALL 拒絕不合法的出牌；`submitCards` 在寫入前、`executeRound` 在雙方都確認後才結算。結算不改動傳入的對局資料。
 
-#### Scenario: 魔力不足（ROUND-G1）
-- **WHEN** 玩家以 0 魔力使用攻擊卡
-- **THEN** 攻擊仍然生效
+#### Scenario: 魔力不足（ROUND-06，原 ROUND-G1）
+- **WHEN** 出牌的魔力總和超過目前魔力
+- **THEN** 拒絕
 
-#### Scenario: 卡牌來源與張數（ROUND-G2）
-- **WHEN** 戰士送出 4 張盜賊的背刺
-- **THEN** 4 次攻擊都會執行
+#### Scenario: 卡牌來源與張數（ROUND-07，原 ROUND-G2）
+- **WHEN** 出牌不屬於角色卡池、重複或超過 3 張
+- **THEN** 拒絕
 
-#### Scenario: 尚未準備（ROUND-G3）
-- **WHEN** 雙方都沒有準備就執行回合
-- **THEN** 回合照常結算
+#### Scenario: 格式錯誤（ROUND-08）
+- **WHEN** 沒有出牌或格式錯誤
+- **THEN** 拒絕
+
+#### Scenario: 尚未準備（原 ROUND-G3）
+- **WHEN** 有一方尚未確認就執行回合
+- **THEN** `executeRound` 拒絕（ONLINE-17）
+
+#### Scenario: 不改動輸入（ROUND-09）
+- **WHEN** 結算回合
+- **THEN** 傳入的對局資料不變
 
 ### Requirement: 缺口：重疊、平手與資源
 目前系統 SHALL 允許玩家重疊、沒有平手，也不會回復魔力。
@@ -116,7 +124,8 @@
 | 條件 | 證據 | 狀態 |
 |---|---|---|
 | RULE-01～06 | `src/__tests__/gameRules.test.js` | 通過 |
-| ROUND-01～05 | `src/__tests__/roundResolution.test.js` | 通過 |
-| RULE-G1～G5、ROUND-G1～G4、G6 | 同上兩個檔案 | 缺口已重現 |
+| ROUND-01～09 | `src/__tests__/roundResolution.test.js` | 通過 |
+| 原 ROUND-G3 | `src/__tests__/onlineMatch.emulator.test.js` ONLINE-17 | 通過 |
+| RULE-G1～G5、ROUND-G4、G6 | 同上兩個檔案 | 缺口已重現 |
 
 - 讀碼得出、未實測：移動 2 格時只檢查終點；「毒襲」的前方兩格也包含自己所在格。

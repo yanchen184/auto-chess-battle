@@ -36,7 +36,7 @@
    npm ci
    ```
 
-3. 啟動開發服務器（連正式 Firebase，建立或加入遊戲會寫入正式資料）：
+3. 啟動開發服務器（連正式 Firebase；`functions/` 未部署到正式專案前，建立、加入、出牌與結算都會失敗）：
    ```
    npm start
    ```
@@ -45,22 +45,30 @@
 
 ## 本機模擬器開發
 
-需要 Java 21 與 Firebase CLI。在 Git Bash 執行：
+建立、加入、出牌與結算都由 `functions/index.js` 的 Cloud Functions callable 寫入；客戶端只讀。需要 Java 21 與 Firebase CLI。在 Git Bash 執行：
 
-1. 啟動模擬器（專案 `demo-auto-chess`，連接埠見 `firebase.emulators.json`）：
+1. 安裝 functions 依賴，並把共用的結算程式複製到 `functions/shared/`：
    ```
-   firebase emulators:start --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database
+   npm --prefix functions ci
+   npm --prefix functions run sync
    ```
 
-2. 另開終端機，讓 app 連模擬器：
+2. 啟動模擬器（專案 `demo-auto-chess`，連接埠見 `firebase.emulators.json`）：
+   ```
+   firebase emulators:start --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database,functions
+   ```
+
+3. 另開終端機，讓 app 連模擬器：
    ```
    REACT_APP_FIREBASE_EMULATOR=true npm start
    ```
 
-3. 執行全部測試（自動啟動與關閉模擬器）：
+4. 執行全部測試（先同步共用程式，再自動啟動與關閉模擬器）：
    ```
-   CI=true firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database "npx react-scripts test --watchAll=false"
+   CI=true npm run test:emulator
    ```
+
+改了 `src/services/roundEngine.js`、`src/models/cards.js` 或 `src/models/characters.js` 後，要重跑第 1 步的 `sync`，functions 才會用到新版。
 
 ## Firebase 配置
 
@@ -68,9 +76,12 @@
 
 - `src/firebase/config.js`: Firebase Web App 配置
 - `firebase.json`: Firebase 專案配置
-- `firestore.rules`: Firestore 安全規則
-- `database.rules.json`: Realtime Database 安全規則（以 auth uid 限定房間成員；尚未部署到正式專案）
+- `firestore.rules`: Firestore 安全規則（對局與紀錄客戶端只讀）
+- `database.rules.json`: Realtime Database 安全規則（對局成員可讀、私人出牌本人可讀，客戶端不可寫；尚未部署到正式專案）
 - `firestore.indexes.json`: Firestore 索引配置
+- `functions/`: Cloud Functions（`createGame`、`joinGame`、`submitCards`、`executeRound`；尚未部署到正式專案）
+
+部署 Cloud Functions 需要 Blaze 方案。規則與 functions 須一起部署：只部署規則，前端將無法建立、加入或出牌。
 
 如果需要部署到自己的 Firebase 專案，請按照以下步驟操作：
 

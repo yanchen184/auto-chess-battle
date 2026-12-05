@@ -3,6 +3,7 @@ import { initializeApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getDatabase, connectDatabaseEmulator } from 'firebase/database';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 
 // REACT_APP_FIREBASE_EMULATOR=true 時改連 firebase.emulators.json 的本機模擬器，不碰正式專案
 const useEmulator = process.env.REACT_APP_FIREBASE_EMULATOR === 'true';
@@ -22,22 +23,24 @@ const firebaseConfig = {
 const emulatorConfig = {
   apiKey: 'demo',
   authDomain: `${EMULATOR_PROJECT_ID}.firebaseapp.com`,
-  databaseURL: `http://127.0.0.1:19000?ns=${EMULATOR_PROJECT_ID}-default-rtdb`,
+  databaseURL: `http://127.0.0.1:19000?ns=${EMULATOR_PROJECT_ID}`,
   projectId: EMULATOR_PROJECT_ID
 };
 
 // 初始化 Firebase
-let app, db, realtimeDb, auth;
+let app, db, realtimeDb, auth, functions;
 
 try {
   app = initializeApp(useEmulator ? emulatorConfig : firebaseConfig);
   db = getFirestore(app);
   realtimeDb = getDatabase(app);
   auth = getAuth(app);
+  functions = getFunctions(app);
   if (useEmulator) {
     connectFirestoreEmulator(db, '127.0.0.1', 18080);
     connectDatabaseEmulator(realtimeDb, '127.0.0.1', 19000);
     connectAuthEmulator(auth, 'http://127.0.0.1:19099', { disableWarnings: true });
+    connectFunctionsEmulator(functions, '127.0.0.1', 15001);
   }
   console.log('Firebase 初始化成功');
 } catch (error) {
@@ -72,5 +75,5 @@ try {
   };
 }
 
-export { db, realtimeDb, auth };
+export { db, realtimeDb, auth, functions };
 export default app;

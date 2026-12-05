@@ -3,42 +3,14 @@
     "games": {
       "$gameId": {
         ".read": "auth != null && data.child('players').child(auth.uid).exists()",
-        ".write": "auth != null && !data.exists() && newData.child('status').val() === 'waiting' && newData.child('players').child(auth.uid).child('seat').val() === 1",
-        "players": {
-          ".write": "auth != null && data.child(auth.uid).exists() && data.parent().child('status').val() === 'executing'",
-          "$playerId": {
-            ".write": "auth != null && $playerId === auth.uid && !data.exists() && data.parent().parent().child('status').val() === 'waiting' && newData.parent().parent().child('status').val() === 'ready' && newData.child('seat').val() === 2",
-            ".validate": "newData.hasChildren(['id', 'seat', 'position', 'health', 'mana']) && newData.child('id').val() === $playerId && (data.exists() || ($playerId === auth.uid && ((!data.parent().parent().exists() && newData.child('seat').val() === 1) || (data.parent().parent().child('status').val() === 'waiting' && newData.child('seat').val() === 2))))",
-            "selectedCards": {
-              ".write": "auth != null && $playerId === auth.uid && data.parent().parent().parent().child('status').val() === 'ready'"
-            },
-            "isReady": {
-              ".write": "auth != null && $playerId === auth.uid && data.parent().parent().parent().child('status').val() === 'ready'",
-              ".validate": "newData.isBoolean()"
-            }
-          }
-        },
-        "status": {
-          ".write": "auth != null && ((data.parent().child('players').child(auth.uid).exists() && ((data.val() === 'ready' && newData.val() === 'executing') || (data.val() === 'executing' && (newData.val() === 'ready' || newData.val() === 'finished')))) || (data.val() === 'waiting' && newData.val() === 'ready' && !data.parent().child('players').child(auth.uid).exists() && newData.parent().child('players').child(auth.uid).child('seat').val() === 2))",
-          ".validate": "newData.isString()"
-        },
-        "boardState": {
-          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists() && data.parent().child('status').val() === 'executing'"
-        },
-        "moveHistory": {
-          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists() && data.parent().child('status').val() === 'executing'"
-        },
-        "currentRound": {
-          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists() && data.parent().child('status').val() === 'executing'",
-          ".validate": "newData.isNumber()"
-        },
-        "winner": {
-          ".write": "auth != null && data.parent().child('players').child(auth.uid).exists() && data.parent().child('status').val() === 'executing'",
-          ".validate": "newData.isString() && newData.parent().child('players').child(newData.val()).exists()"
-        },
-        "lastUpdate": {
-          ".write": "auth != null && newData.parent().child('players').child(auth.uid).exists()",
-          ".validate": "newData.isNumber()"
+        ".write": false
+      }
+    },
+    "gameSecrets": {
+      "$gameId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
         }
       }
     }

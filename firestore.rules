@@ -5,35 +5,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isMember(game) {
-      return signedIn() && (request.auth.uid == game.creatorId || request.auth.uid == game.get('opponentId', null));
-    }
-
-    function gameOf(gameId) {
-      return get(/databases/$(database)/documents/games/$(gameId)).data;
-    }
-
-    // 對局：登入即可讀（以 ID 加入前要先讀到對局）；建立者必須是自己
+    // 對局、回合紀錄與對局結果只由 functions/ 以管理員身分寫入
     match /games/{gameId} {
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.creatorId == request.auth.uid
-        && request.resource.data.status == 'waiting'
-        && !('opponentId' in request.resource.data);
-      // 加入：等待中、尚無對手，只能把自己填成對手
-      allow update: if signedIn()
-        && resource.data.status == 'waiting'
-        && resource.data.get('opponentId', null) == null
-        && resource.data.creatorId != request.auth.uid
-        && request.resource.data.opponentId == request.auth.uid
-        && request.resource.data.status == 'ready'
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['opponentId', 'opponentName', 'opponentCharacter', 'status', 'updatedAt']);
-      // 成員更新：不能改動雙方身分
-      allow update: if isMember(resource.data)
-        && request.resource.data.creatorId == resource.data.creatorId
-        && request.resource.data.get('opponentId', null) == resource.data.get('opponentId', null);
-      allow delete: if false;
+      allow write: if false;
     }
 
     match /players/{playerId} {
@@ -41,17 +16,14 @@ service cloud.firestore {
       allow write: if signedIn() && request.auth.uid == playerId;
     }
 
-    // 回合紀錄與對局結果：只有該對局成員能新增，不能修改或刪除
     match /game_moves/{moveId} {
       allow read: if signedIn();
-      allow create: if request.resource.data.gameId is string && isMember(gameOf(request.resource.data.gameId));
-      allow update, delete: if false;
+      allow write: if false;
     }
 
     match /game_history/{historyId} {
       allow read: if signedIn();
-      allow create: if request.resource.data.gameId is string && isMember(gameOf(request.resource.data.gameId));
-      allow update, delete: if false;
+      allow write: if false;
     }
 
     match /characters/{characterId} {

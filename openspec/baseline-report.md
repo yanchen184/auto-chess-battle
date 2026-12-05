@@ -1,5 +1,43 @@
 # 自走棋現況基線
 
+## 2026-12-06 伺服器權威結算
+
+**建立、加入、選牌與結算改由 Cloud Functions 以管理員身分寫入，客戶端對 `games`、`gameSecrets` 與 Firestore 對局紀錄都沒有寫入權；出牌存在只有本人能讀的 `gameSecrets/{gameId}/{uid}`。ONLINE-G6、G7 與 ROUND-G1～G3 已修正。規則與 functions 未部署。**
+
+根因：
+- ONLINE-G6：結算在取得執行權的客戶端計算並寫回雙方資料；規則只能限制「executing 時可寫」，無法驗證寫入內容是否為正確的結算結果。
+- ONLINE-G7：`selectedCards` 存在 `games/{gameId}/players/{uid}`，該節點雙方成員都能讀。
+
+| 修正 | 內容 | 證據 |
+|---|---|---|
+| Callable | `functions/index.js`：`createGame`、`joinGame`、`submitCards`、`executeRound`，玩家身分取自呼叫者 uid | ONLINE-01～15 |
+| 私人出牌 | `submitCards` 檢查後寫 `gameSecrets/{gameId}/{uid}`，對局節點只記 `isReady`；結算後刪除 | ONLINE-06、07、11、19 |
+| 伺服器結算 | `executeRound` 在 Realtime Database transaction 內以 `src/services/roundEngine.js` 結算，只提交一次；條件不成立不寫入 | ONLINE-07～10、17 |
+| 出牌檢查 | 魔力總和、角色卡池、重複、張數、格式 | ROUND-06～08、ONLINE-16 |
+| 規則 | Realtime Database `games` 成員可讀、`gameSecrets` 本人可讀，兩者客戶端不可寫；Firestore `games`、`game_moves`、`game_history` 客戶端不可寫 | ONLINE-03、12～14、18 |
+| 共用程式 | `npm --prefix functions run sync` 把 `roundEngine.js`、`cards.js`、`characters.js` 複製到 `functions/shared/` | — |
+
+| 驗證 | 結果 |
+|---|---|
+| `npm run test:emulator`（Auth、Firestore、Realtime Database、Functions 模擬器） | ✅ 56／56 通過，其中 8 項是保留的缺口測試 |
+| `CI=true PUBLIC_URL=. npm run build`、`node --check functions/index.js` | ✅ |
+| OpenSpec strict validation | ✅ |
+| 瀏覽器：兩個 Chromium 頁面（桌面、375×812）連模擬器對局到終局 | ✅ Alice 勝、Bob 敗；`evidence/server-authority/browser-01～04` |
+| 重連：Alice 確認後重新整理 | ✅ 自己的選牌與「已確認」還原；Bob 只看到 Alice 已準備 |
+| 惡意成員：Bob 以自己的 ID token 打模擬器 REST | ✅ 讀自己出牌 200；讀 Alice 出牌、整個 `gameSecrets` 401；改自己生命、Alice 生命、狀態、出牌全部 401；`evidence/server-authority/browser-06-malicious-member.png` |
+| 資料庫 | ✅ 兩個資料庫 finished 且勝者相同；`selectedCards` 不存在；`gameSecrets` 已刪；`game_moves` 2 筆、`game_history` 1 筆；見下圖 |
+
+![伺服器結算後的資料庫查詢](evidence/server-authority/browser-05-db-evidence.png)
+
+瀏覽器終局前以模擬器管理員身分補魔力、把 Bob 生命設為 30 並移到 (0,1)，再由畫面操作打完；原因是 ROUND-G6（魔力不回復）與 RULE-G2、G3（碰不到對手），自然對局到不了終局。
+
+仍是缺口：FLOW-G4、RULE-G1～G5、ROUND-G4、G6（遊戲規則待尊上決定，未改）；`npm audit`、部署流程用 Node 16、線上網址 404。
+
+部署前須知：
+- Cloud Functions 需要 Blaze 方案。
+- 規則與 functions 須一起部署；只部署規則，前端將無法建立、加入或出牌。
+- 以客戶端寫入 `selectedCards`、或玩家 ID 不是 auth uid 的舊對局無法繼續（讀規則得出，未實測）。
+
 ## 2026-12-06 權限與流程修正
 
 **兩個資料庫的規則改為以 Firebase Auth uid 限定房間成員；未登入、非成員、冒用身分與選牌階段改寫生命都會被拒。規則檔未部署，正式環境仍是原本的規則。**
@@ -22,8 +60,8 @@
 
 ![模擬器資料庫查詢](evidence/2026-12-06-access-rules-db.png)
 
-仍是缺口：
-- ONLINE-G6：結算由客戶端執行，成員取得執行權後可改寫雙方資料；要完全防止須改由伺服器結算。
+當時仍是缺口（ONLINE-G6、G7、ROUND-G1～G3 已於「伺服器權威結算」修正）：
+- ONLINE-G6：結算由客戶端執行，成員取得執行權後可改寫雙方資料。
 - ONLINE-G7：對手確認後的選牌讀得到。
 - FLOW-G4（是否加入跳過回合待決）、RULE-G1～G5、ROUND-G1～G4、G6。
 - `npm audit`、部署流程用 Node 16、線上網址 404。
