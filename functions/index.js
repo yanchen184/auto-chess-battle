@@ -4,6 +4,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getDatabase, ServerValue } from 'firebase-admin/database';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { setGlobalOptions } from 'firebase-functions/v2';
 import { getCharacterById } from './shared/models/characters.js';
 import {
   createPlayerState,
@@ -12,6 +13,7 @@ import {
   validateSelection
 } from './shared/services/roundEngine.js';
 
+setGlobalOptions({ maxInstances: 10 });
 initializeApp();
 
 const GAME_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;

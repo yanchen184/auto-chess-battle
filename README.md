@@ -83,36 +83,20 @@
 
 部署 Cloud Functions 需要 Blaze 方案。規則與 functions 須一起部署：只部署規則，前端將無法建立、加入或出牌。
 
-如果需要部署到自己的 Firebase 專案，請按照以下步驟操作：
+部署順序（正式專案 `j70717-3800e`，本 PR 未執行任何部署）：
 
-1. 安裝 Firebase CLI：
-   ```
-   npm install -g firebase-tools
-   ```
+1. 專案升級為 Blaze 方案。
+2. 以 Firebase CLI 對 `j70717-3800e` 部署 `database`、`firestore`、`functions` 三個目標（`firebase.json` 的 functions predeploy 會先執行 `sync`）。
+3. 在 Firebase Console 確認四支 callable 已上線、規則已更新。
+4. 最後才合併到 `main`，由 GitHub Actions 發佈前端。順序相反時，新前端會呼叫還不存在的 callable。
 
-2. 登入 Firebase：
-   ```
-   firebase login
-   ```
-
-3. 初始化您的 Firebase 專案：
-   ```
-   firebase init
-   ```
-
-4. 部署到 Firebase：
-   ```
-   firebase deploy
-   ```
+未設定的項目：App Check（callable 目前只檢查登入）；`functions/index.js` 以 `setGlobalOptions({ maxInstances: 10 })` 限制每支函式最多 10 個實例。
 
 ## 部署到 GitHub Pages
 
-本項目已配置好 GitHub Actions 自動部署到 GitHub Pages。每次推送到 `main` 分支後，GitHub Actions 會自動構建並部署到 `gh-pages` 分支。
-
-如需手動部署，可以執行：
-```
-npm run deploy
-```
+- `.github/workflows/ci.yml`：pull request 與推送 `main` 時執行 functions 語法檢查、單元與模擬器測試、建置，不部署。
+- `.github/workflows/deploy.yml`：推送 `main` 時測試、建置並發佈到 `gh-pages` 分支。
+- 2026-12-06 查 `https://yanchen184.github.io/auto-chess-battle/` 回 404，GitHub Pages API 也回 404：repo 尚未啟用 Pages。需在 repo Settings → Pages 選 `gh-pages` 分支後網址才會生效。
 
 ## 遊戲功能
 
