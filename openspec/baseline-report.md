@@ -2,11 +2,13 @@
 
 ## 2026-12-06 部署準備與 PR 檢查
 
-**新增 `ci.yml` 讓 PR 有檢查；`deploy.yml` 改 Node 22、`npm ci`、建置前先測試；functions 加 `maxInstances: 10`。未部署、未動正式資料。**
+**新增 `ci.yml` 讓 PR 有檢查並已全綠；`deploy.yml` 改 Node 22、`npm ci`、建置前先測試；functions 加 `maxInstances: 10`。未部署、未動正式資料。**
 
 | 項目 | 狀態 | 證據 |
 |---|---|---|
-| PR 檢查 | 新增 `.github/workflows/ci.yml`（pull_request、push main）：functions 語法、單元＋模擬器測試、建置 | 本機以同一指令：64／64 通過、`CI=true npm run build` 成功 |
+| PR 檢查 | 新增 `.github/workflows/ci.yml`（pull_request、push main）：functions 語法、單元測試、模擬器測試、建置；job 20 分鐘、單元 5 分鐘、模擬器 8 分鐘逾時 | GitHub Actions run 47641922000（`58cdbd9`）全綠：單元 43 通過（21 項連線測試略過）、模擬器 21／21、建置成功 |
+| `npm ci` 在 Node 22 失敗 | 已修：以 Node 22 內建的 npm 10 重產 `package-lock.json` | 原 lock 由 npm 11 產生，npm 10 回報 `Missing: yaml@2.9.1`（`postcss-load-config` 的選用 peer）；重產後 npm 10、11 的 `npm ci --dry-run` 都通過 |
+| Linux 上 Jest 測完不結束 | 已修：`src/setupTests.js` 只在 node 環境補 `MessageChannel`；模擬器測試收尾先登出、`goOffline`、`terminate` 再 `deleteApp` | CI `--detectOpenHandles` 指出 `MESSAGEPORT`（React scheduler，`playerFlow.test.js`）；修正前 CI 測完卡到取消 |
 | 前端部署 | `deploy.yml` 觸發條件不變（push main），Node 16 → 22、`npm ci`、先跑測試 | — |
 | 線上網址 | 待尊上處理：repo 未啟用 GitHub Pages | `https://yanchen184.github.io/auto-chess-battle/` 與 Pages API 都回 404；`gh-pages` 分支存在 |
 | 部署順序 | Blaze → 部署 database、firestore、functions → 才合併 main | 前端改呼叫 callable，規則禁止客戶端寫入對局 |
