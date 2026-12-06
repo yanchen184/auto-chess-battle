@@ -18,6 +18,9 @@ const GAME_MOVES_COLLECTION = 'game_moves';
 
 const call = async (name, data) => (await httpsCallable(functions, name)(data)).data;
 
+// 用大廳票證換 Firebase 自訂登入 token：回傳 { token, uid, name }
+export const exchangeLobbyTicket = (ticket) => call('lobbyLogin', { ticket });
+
 // 玩家身分取自登入的 auth uid，不由參數決定
 export const createGame = ({ creatorName, creatorCharacter }) =>
   call('createGame', { name: creatorName, character: creatorCharacter });

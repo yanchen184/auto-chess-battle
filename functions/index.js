@@ -1,10 +1,18 @@
 // 對局的所有寫入都由這裡執行；database.rules.json 與 firestore.rules 禁止客戶端寫入對局。
 // 各玩家的出牌存在 gameSecrets/{gameId}/{uid}，只有本人讀得到，結算後刪除。
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getDatabase, ServerValue } from 'firebase-admin/database';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { createLobbyVerifier } from './lobby/lobbyAuth.js';
+import {
+  LobbyLoginError,
+  lobbyLogin as exchangeLobbyTicket,
+  lobbyPlayerName,
+  playerNameFor
+} from './lobby/lobbyLogin.js';
 import { getCharacterById } from './shared/models/characters.js';
 import {
   createPlayerState,
@@ -19,6 +27,14 @@ initializeApp();
 const GAME_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_NAME_LENGTH = 20;
 const ROUND_CLOSED = '遊戲不存在、回合已在執行或遊戲已結束';
+// 大廳 src/games.json 的遊戲 id；大廳網址取自 LOBBY_ORIGIN，未設定時是 https://game.yanchen.app
+const LOBBY_GAME_ID = 'auto-chess';
+
+let verifier = null;
+const lobbyVerifier = () => {
+  verifier ??= createLobbyVerifier(LOBBY_GAME_ID);
+  return verifier;
+};
 
 const rtdb = () => getDatabase();
 const firestore = () => getFirestore();
@@ -40,10 +56,17 @@ const requireGameId = (value) => {
 
 const requireName = (value) => {
   const name = typeof value === 'string' ? value.trim() : '';
-  if (!name || name.length > MAX_NAME_LENGTH) {
+  if (!name || [...name].length > MAX_NAME_LENGTH) {
     throw new HttpsError('invalid-argument', `玩家名稱須為 1～${MAX_NAME_LENGTH} 個字`);
   }
   return name;
+};
+
+// 大廳帳號一律用大廳暱稱（過長時截斷），不採用客戶端送來的名字
+const resolvePlayerName = (request) => {
+  const name = playerNameFor(request, request.data?.name);
+  const isLobby = request.auth?.token?.lobby === true && name === request.auth.token.lobbyName;
+  return requireName(isLobby ? lobbyPlayerName(name.trim(), MAX_NAME_LENGTH) : name);
 };
 
 const requireCharacter = (value) => {
@@ -72,9 +95,19 @@ const publicGameDoc = (id, data) => ({
   winner: data.winner ?? null
 });
 
+// 用大廳票證換 Firebase 自訂登入 token；票證由伺服器以大廳公鑰驗證
+export const lobbyLogin = onCall(async (request) => {
+  try {
+    return await exchangeLobbyTicket(request.data, { verifier: lobbyVerifier(), auth: getAuth() });
+  } catch (error) {
+    if (error instanceof LobbyLoginError) throw new HttpsError('unauthenticated', error.message);
+    throw error;
+  }
+});
+
 export const createGame = onCall(async (request) => {
   const uid = requireUid(request);
-  const name = requireName(request.data?.name);
+  const name = resolvePlayerName(request);
   const character = requireCharacter(request.data?.character);
   const docRef = firestore().collection('games').doc();
 
@@ -96,7 +129,7 @@ export const createGame = onCall(async (request) => {
 export const joinGame = onCall(async (request) => {
   const uid = requireUid(request);
   const gameId = requireGameId(request.data?.gameId);
-  const name = requireName(request.data?.name);
+  const name = resolvePlayerName(request);
   const character = requireCharacter(request.data?.character);
   const docRef = firestore().collection('games').doc(gameId);
 

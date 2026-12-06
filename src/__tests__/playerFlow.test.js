@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { signInAnonymously } from 'firebase/auth';
+import { signInAnonymously, signInWithCustomToken, signOut } from 'firebase/auth';
 import { getDocs } from 'firebase/firestore';
 import App from '../App';
 import {
   createGame,
+  exchangeLobbyTicket,
   drawCardsForPlayer,
   getGame,
   subscribeToGame
@@ -12,6 +13,7 @@ import {
 import { getCardById } from '../models/cards';
 import { getAllCharacters } from '../models/characters';
 import { recoverMana } from '../services/roundEngine';
+import { goToLobbyLogin, lobbyLogout, lobbySession, lobbyTicket } from '../services/lobby';
 import { match, player } from '../testSupport/gameFixtures';
 
 // 登入狀態由 mockAuthUser 決定；null 代表尚未登入
@@ -26,11 +28,23 @@ jest.mock('../firebase/config', () => ({
     }
   }
 }));
-jest.mock('firebase/auth', () => ({ signInAnonymously: jest.fn() }));
+jest.mock('firebase/auth', () => ({
+  signInAnonymously: jest.fn(),
+  signInWithCustomToken: jest.fn(),
+  signOut: jest.fn()
+}));
 jest.mock('firebase/firestore');
 jest.mock('firebase/database');
+jest.mock('../services/lobby', () => ({
+  ...jest.requireActual('../services/lobby'),
+  lobbySession: jest.fn(),
+  lobbyTicket: jest.fn(),
+  lobbyLogout: jest.fn(),
+  goToLobbyLogin: jest.fn()
+}));
 jest.mock('../services/gameService', () => ({
   ...jest.requireActual('../services/gameService'),
+  exchangeLobbyTicket: jest.fn(),
   createGame: jest.fn(),
   drawCardsForPlayer: jest.fn(),
   getGame: jest.fn(),
@@ -63,6 +77,7 @@ beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   localStorage.setItem('gameUser', JSON.stringify({ id: 'alice', name: 'Alice' }));
+  lobbySession.mockResolvedValue(null);
   drawCardsForPlayer.mockImplementation(drawFromPool);
   getGame.mockResolvedValue({ id: 'game-1', creatorId: 'alice', creatorCharacter: 'warrior' });
 });
@@ -187,6 +202,74 @@ describe('對局畫面', () => {
     await screen.findByLabelText('玩家名稱');
     expect(subscribeToGame).toHaveBeenCalledTimes(1);
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('遊戲王大廳帳號', () => {
+  const lobbyUser = { uid: 'lobby-u1', isAnonymous: false, displayName: '大廳阿明' };
+
+  test('LOBBY-01 已登入大廳時一鍵進入，名稱改用大廳暱稱且不可修改', async () => {
+    lobbySession.mockResolvedValue({ id: 'u1', name: '大廳阿明' });
+    lobbyTicket.mockResolvedValue('ticket-1');
+    exchangeLobbyTicket.mockResolvedValue({ token: 'custom-token', uid: 'lobby-u1', name: '大廳阿明' });
+    signInWithCustomToken.mockResolvedValue({ user: { uid: 'lobby-u1' } });
+    openAt('/');
+    fireEvent.click(await screen.findByRole('button', { name: '以大廳帳號「大廳阿明」進入' }));
+    expect(await screen.findByTestId('lobby-player-name')).toHaveTextContent('大廳阿明');
+    expect(exchangeLobbyTicket).toHaveBeenCalledWith('ticket-1');
+    expect(signInWithCustomToken).toHaveBeenCalledWith(expect.anything(), 'custom-token');
+    const nameInput = screen.getByLabelText('玩家名稱（使用大廳暱稱）');
+    await waitFor(() => expect(nameInput).toHaveValue('大廳阿明'));
+    expect(nameInput).toBeDisabled();
+    expect(JSON.parse(localStorage.getItem('gameUser'))).toMatchObject({ id: 'lobby-u1', isLobby: true });
+  });
+
+  test('LOBBY-02 尚未登入大廳時顯示前往大廳登入', async () => {
+    openAt('/');
+    fireEvent.click(await screen.findByRole('button', { name: '登入遊戲王大廳' }));
+    expect(goToLobbyLogin).toHaveBeenCalledTimes(1);
+  });
+
+  test('LOBBY-03 連不到大廳時仍可用訪客名稱進行', async () => {
+    lobbySession.mockRejectedValue(new Error('network'));
+    openAt('/');
+    expect(await screen.findByTestId('lobby-unreachable')).toBeInTheDocument();
+    expect(screen.getByLabelText('玩家名稱')).toBeEnabled();
+  });
+
+  test('LOBBY-04 伺服器拒絕票證時顯示原因，維持訪客身分', async () => {
+    lobbySession.mockResolvedValue({ id: 'u1', name: '大廳阿明' });
+    lobbyTicket.mockResolvedValue('bad');
+    exchangeLobbyTicket.mockRejectedValue(
+      Object.assign(new Error('票證不是給這款遊戲的 [401]'), { code: 'functions/unauthenticated' })
+    );
+    openAt('/');
+    fireEvent.click(await screen.findByTestId('lobby-enter-button'));
+    expect(await screen.findByTestId('lobby-error')).toHaveTextContent(/^票證不是給這款遊戲的$/);
+    expect(signInWithCustomToken).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('玩家名稱')).toBeEnabled();
+  });
+
+  test('LOBBY-05 大廳帳號登出時一併登出大廳與本遊戲並清掉本機資料', async () => {
+    mockAuthUser = lobbyUser;
+    lobbyLogout.mockResolvedValue(undefined);
+    signOut.mockResolvedValue(undefined);
+    openAt('/');
+    expect(await screen.findByTestId('lobby-player-name')).toHaveTextContent('大廳阿明');
+    fireEvent.click(screen.getByTestId('lobby-logout-button'));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(lobbyLogout).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('gameUser')).toBeNull();
+  });
+
+  test('LOBBY-06 大廳登出失敗仍登出本遊戲', async () => {
+    mockAuthUser = lobbyUser;
+    lobbyLogout.mockRejectedValue(new Error('offline'));
+    signOut.mockResolvedValue(undefined);
+    openAt('/');
+    fireEvent.click(await screen.findByTestId('lobby-logout-button'));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(console.warn).toHaveBeenCalledWith('大廳登出失敗，仍登出本遊戲', expect.any(Error));
   });
 });
 
