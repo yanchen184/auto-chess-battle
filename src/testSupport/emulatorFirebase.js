@@ -1,7 +1,7 @@
 import http from 'http';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
-import { getDatabase, connectDatabaseEmulator } from 'firebase/database';
+import { getFirestore, connectFirestoreEmulator, terminate } from 'firebase/firestore';
+import { getDatabase, connectDatabaseEmulator, goOffline } from 'firebase/database';
 import {
   getAuth,
   connectAuthEmulator,
@@ -49,7 +49,13 @@ const connection = emulatorsRunning
   : { app: null, db: null, realtimeDb: null, auth: null, functions: null };
 
 export const { db, realtimeDb, auth, functions } = connection;
-export const disconnect = () => (connection.app ? deleteApp(connection.app) : Promise.resolve());
+export const disconnect = async () => {
+  if (!connection.app) return;
+  await signOutUser(connection.auth);
+  goOffline(connection.realtimeDb);
+  await terminate(connection.db);
+  await deleteApp(connection.app);
+};
 
 // 以固定 email 登入模擬器帳號，第一次使用時建立；回傳 uid
 export const signInAs = async (name) => {
