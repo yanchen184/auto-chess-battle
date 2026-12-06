@@ -43,7 +43,8 @@ jobs:
           node --check functions/index.js
 
       - name: Unit tests
-        run: npm test -- --watchAll=false
+        timeout-minutes: 5
+        run: npm test -- --watchAll=false --detectOpenHandles
         env:
           CI: true
 
