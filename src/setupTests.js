@@ -4,7 +4,9 @@ const { TextEncoder, TextDecoder } = require('util');
 const { MessageChannel, MessagePort } = require('worker_threads');
 const { Blob } = require('buffer');
 
-const webGlobals = { ...streams, TextEncoder, TextDecoder, MessageChannel, MessagePort, Blob };
+// jsdom 環境有 MessageChannel 時 React scheduler 會建立 MessagePort，測試結束後未關閉，Jest 無法結束；只在 node 環境補
+const messaging = typeof window === 'undefined' ? { MessageChannel, MessagePort } : {};
+const webGlobals = { ...streams, TextEncoder, TextDecoder, ...messaging, Blob };
 Object.entries(webGlobals).forEach(([name, value]) => {
   if (typeof globalThis[name] === 'undefined') globalThis[name] = value;
 });
