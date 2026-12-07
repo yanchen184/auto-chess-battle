@@ -59,6 +59,32 @@ LOBBY_WORKER_DIR=<game-lobby 目錄> npm run test:lobby
 | `d01-db-lobby-users.png` | 大廳 `users` 表（查詢與結果） |
 | `d02-db-game-server.png` | 自走棋 Worker 的 `games`、`used_tickets` 與 `GameRoom` 狀態 |
 
+## 正式環境驗收
+
+對象是 `https://game.yanchen.app`（大廳）與 `https://autochess.yanchen.app`（遊戲 Worker），用正式大廳註冊的兩個帳號，不經假大廳。
+
+```
+node tests/production/acceptance.mjs --out docs/screenshots/production
+node tests/production/card-entry.mjs --out docs/screenshots/production --email <信箱> --password <密碼> --name <暱稱>
+```
+
+2026-12-08（台北時間 04:30–04:35）結果，原始輸出在 `docs/screenshots/production/acceptance.json` 與 `card-entry.json`：
+
+| 項目 | 結果 |
+|---|---|
+| 阿明（桌機 1440）在大廳註冊，進自走棋即為大廳身分 | ✅ `p01`–`p03` |
+| 小花（手機 390）在自走棋按登入，轉到大廳註冊後帶回遊戲 | ✅ `p05`–`p07` |
+| 同局打完：戰士對法師三回合，阿明勝、小花敗（對局 `Pq3icZNNJH`） | ✅ `p08`–`p13` |
+| `/api/me/games` 紀錄的 `creatorId`、`opponentId`、`winner` 等於大廳 `user.id` | ✅ `p19-server-records.png` |
+| 同一張票證第二次使用回 401「票證已使用過」 | ✅ `acceptance.json` 的 `ticketReplay` |
+| 紀錄頁兩種尺寸 | ✅ `p14`、`p15` |
+| 兩人登出，重新整理後大廳 session 為 null | ✅ `p16`–`p18` |
+| 大廳卡片改為可遊玩後，按「開始遊戲」新分頁開自走棋且已登入（1440、390） | ✅ `p20`–`p23` |
+| 頁面 JavaScript 錯誤 | 0 筆 |
+
+- 正式的 Durable Object 儲存沒有查詢介面，伺服器端資料以 `/api/me/games`、`/api/stats` 的回應為證據。
+- 驗收帳號 `ming-mxdq66nc@example.test`、`hua-mxdq66nc@example.test` 留在正式大廳。
+
 ## 限制
 
 - `npm run test:lobby` 需要 game-lobby 原始碼，CI 拿不到，所以沒有放進 `.github/workflows/ci.yml`。

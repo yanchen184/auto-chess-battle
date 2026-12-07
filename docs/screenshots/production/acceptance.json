@@ -1,0 +1,88 @@
+{
+  "run": "mxdq66nc",
+  "lobby": "https://game.yanchen.app",
+  "game": "https://autochess.yanchen.app",
+  "startedAt": "2026-12-07T20:30:46.056Z",
+  "accounts": {
+    "ming": {
+      "name": "驗收阿明",
+      "email": "ming-mxdq66nc@example.test"
+    },
+    "hua": {
+      "name": "驗收小花",
+      "email": "hua-mxdq66nc@example.test"
+    }
+  },
+  "checks": {
+    "rounds": [
+      {
+        "round": 1,
+        "ming": [
+          "前進1格"
+        ],
+        "hua": [
+          "前進1格"
+        ]
+      },
+      {
+        "round": 2,
+        "ming": [
+          "前進1格",
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
+      },
+      {
+        "round": 3,
+        "ming": [
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
+      }
+    ],
+    "server": {
+      "lobbyUsers": {
+        "ming": {
+          "id": "e551548f-7bcf-411c-8ca9-f487ecfd5451",
+          "email": "ming-mxdq66nc@example.test",
+          "name": "驗收阿明"
+        },
+        "hua": {
+          "id": "7b8eaee4-278d-4b16-b563-5366a22a2ccc",
+          "email": "hua-mxdq66nc@example.test",
+          "name": "驗收小花"
+        }
+      },
+      "record": {
+        "id": "Pq3icZNNJH",
+        "creatorId": "e551548f-7bcf-411c-8ca9-f487ecfd5451",
+        "creatorName": "驗收阿明",
+        "creatorCharacter": "warrior",
+        "opponentId": "7b8eaee4-278d-4b16-b563-5366a22a2ccc",
+        "opponentName": "驗收小花",
+        "opponentCharacter": "mage",
+        "status": "finished",
+        "winner": "e551548f-7bcf-411c-8ca9-f487ecfd5451",
+        "createdAt": 1796675461455,
+        "updatedAt": 1796675470908
+      },
+      "statsStatus": 200,
+      "ticketReplay": {
+        "first": 200,
+        "second": 401,
+        "error": "票證已使用過"
+      }
+    },
+    "logout": {
+      "ming": null,
+      "hua": null
+    }
+  },
+  "gameId": "Pq3icZNNJH",
+  "pageErrors": [],
+  "finishedAt": "2026-12-07T20:31:10.323Z"
+}

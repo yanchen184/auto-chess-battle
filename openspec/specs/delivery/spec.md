@@ -41,5 +41,6 @@ repo SHALL 提交與 `package.json` 同步的完整鎖檔，讓乾淨副本可�
 | CI 步驟 | `.github/workflows/ci.yml` | 由 PR 的 CI 執行 |
 | 部署 | `npm run deploy` 對 `autochess.yanchen.app` | 見 `docs/lobby-sso.md` |
 | 本機端到端 | `npm run test:lobby` | 通過 |
+| 正式環境端到端 | `tests/production/acceptance.mjs`、`tests/production/card-entry.mjs` | 2026-12-08 通過，結果見 `docs/lobby-sso.md` |
 
 - 2026-12-08 `gh secret list` 沒有 `CLOUDFLARE_API_TOKEN`，推送 main 時 `deploy.yml` 只建置；正式部署在本機執行 `npm run deploy`。
