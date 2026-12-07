@@ -42,6 +42,10 @@ jobs:
           npm --prefix functions run sync
           node --check functions/index.js
 
+      - name: Cloud Functions unit tests
+        timeout-minutes: 3
+        run: npm --prefix functions test
+
       - name: Unit tests
         timeout-minutes: 5
         run: npm test -- --watchAll=false --detectOpenHandles

@@ -6,6 +6,7 @@ import {
   getAuth,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut as signOutUser
 } from 'firebase/auth';
@@ -69,6 +70,27 @@ export const signInAs = async (name) => {
 };
 
 export const signOut = () => signOutUser(auth);
+
+const base64Url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+// 模擬器接受未簽章的自訂 token；以 lobbyLogin 發出的同一組 claims 登入大廳帳號，回傳 uid
+export const signInAsLobbyPlayer = async (uid, lobbyName) => {
+  const now = Math.floor(Date.now() / 1000);
+  const token = [
+    base64Url({ alg: 'none', typ: 'JWT' }),
+    base64Url({
+      iss: 'emulator@demo-auto-chess.iam.gserviceaccount.com',
+      sub: 'emulator@demo-auto-chess.iam.gserviceaccount.com',
+      aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+      iat: now,
+      exp: now + 3600,
+      uid,
+      claims: { lobby: true, lobbyName }
+    }),
+    ''
+  ].join('.');
+  return (await signInWithCustomToken(auth, token)).user.uid;
+};
 
 // 以模擬器的管理者身分寫入 Realtime Database，不經規則檢查；只用於準備測試資料
 export const writeRealtimeAsOwner = (path, value) =>

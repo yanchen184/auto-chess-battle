@@ -13,13 +13,14 @@ import {
   where
 } from 'firebase/firestore';
 import { get, goOffline, goOnline, ref, set, update } from 'firebase/database';
-import { createGame, executeRound, joinGame, selectCards } from '../services/gameService';
+import { createGame, exchangeLobbyTicket, executeRound, joinGame, selectCards } from '../services/gameService';
 import {
   db,
   disconnect,
   emulatorsRunning,
   realtimeDb,
   signInAs,
+  signInAsLobbyPlayer,
   signOut,
   writeRealtimeAsOwner
 } from '../testSupport/emulatorFirebase';
@@ -390,5 +391,36 @@ describeOnline('連線對局（本機 Firebase 模擬器，套用 repo 的規則
     expect((await readRealtime(game.id)).players[ids.bob]).not.toHaveProperty('selectedCards');
     await expect(readSecret(game.id, ids.bob)).rejects.toThrow(RTDB_DENIED);
     await expect(get(ref(realtimeDb, `gameSecrets/${game.id}`))).rejects.toThrow(RTDB_DENIED);
+  });
+
+  test('ONLINE-22 大廳帳號建立與加入對局時，名稱以伺服器記下的大廳暱稱為準', async () => {
+    const lobbyAlice = await signInAsLobbyPlayer('lobby-emu-alice', '大廳阿明');
+    const game = await createGame({ creatorName: '冒充別人', creatorCharacter: 'warrior' });
+    const lobbyBob = await signInAsLobbyPlayer('lobby-emu-bob', '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥');
+    await joinGame(game.id, opponent('冒充別人'));
+    const live = await readRealtime(game.id);
+    expect(live.players[lobbyAlice]).toMatchObject({ name: '大廳阿明', seat: 1 });
+    expect(live.players[lobbyBob]).toMatchObject({ name: '甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉', seat: 2 });
+    expect(await readDoc(game.id)).toMatchObject({ creatorId: lobbyAlice, opponentId: lobbyBob });
+  });
+
+  test('ONLINE-23 大廳帳號不是房間成員時不能出牌或讀取對局祕密', async () => {
+    const game = await startedGame();
+    await signInAsLobbyPlayer('lobby-emu-carol', '旁觀者');
+    await expect(selectCards(game.id, ['move_right_1'])).rejects.toThrow();
+    await expect(executeRound(game.id)).rejects.toThrow();
+    await expect(get(ref(realtimeDb, `gameSecrets/${game.id}`))).rejects.toThrow(RTDB_DENIED);
+    await expect(readRealtime(game.id)).rejects.toThrow(RTDB_DENIED);
+    await as('alice');
+    expect(await readRealtime(game.id)).toMatchObject({ status: 'ready', currentRound: 0 });
+  });
+
+  test('ONLINE-24 lobbyLogin 拒絕錯誤或偽造的票證', async () => {
+    await signOut();
+    const es256Header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: 'forged' })).toString('base64url');
+    const forged = `${es256Header}.${Buffer.from('{"sub":"x"}').toString('base64url')}.c2ln`;
+    for (const ticket of [undefined, '', 'not-a-jwt', 'a.b.c', forged]) {
+      await expect(exchangeLobbyTicket(ticket)).rejects.toMatchObject({ code: 'functions/unauthenticated' });
+    }
   });
 });

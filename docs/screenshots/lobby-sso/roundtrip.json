@@ -1,0 +1,180 @@
+{
+  "run": "mxc9nyt9",
+  "lobby": {
+    "origin": "http://localhost:8797"
+  },
+  "accounts": {
+    "ming": {
+      "name": "大廳阿明",
+      "email": "ming-mxc9nyt9@example.test"
+    },
+    "hua": {
+      "name": "大廳小花",
+      "email": "hua-mxc9nyt9@example.test"
+    },
+    "mallory": {
+      "name": "大廳試錯",
+      "email": "mallory-mxc9nyt9@example.test"
+    }
+  },
+  "uids": {
+    "ming": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+    "hua": "lobby-23735604-c46e-4b7d-a549-99a9bc2c3a1e",
+    "mallory": "lobby-e462ee8b-92ba-4b77-b47f-bce77aa6f216"
+  },
+  "checks": {
+    "outsider": {
+      "submitCards": {
+        "message": "遊戲不存在",
+        "status": "NOT_FOUND"
+      },
+      "executeRound": {
+        "message": "遊戲不存在",
+        "status": "NOT_FOUND"
+      },
+      "submitSignedOut": {
+        "message": "請先登入",
+        "status": "UNAUTHENTICATED"
+      },
+      "readGame": {
+        "status": 401,
+        "error": "Permission denied"
+      }
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "ming": [
+          "前進1格"
+        ],
+        "hua": [
+          "前進1格"
+        ]
+      },
+      {
+        "round": 2,
+        "ming": [
+          "前進1格",
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
+      },
+      {
+        "round": 3,
+        "ming": [
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
+      }
+    ],
+    "access": {
+      "readOwnSecret": {
+        "status": 200,
+        "error": null
+      },
+      "readOtherSecret": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "readMemberGame": {
+        "status": 200,
+        "error": null
+      },
+      "readGameSignedOut": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeStatus": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeOwnName": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "writeOwnSecret": {
+        "status": 401,
+        "error": "Permission denied"
+      },
+      "resubmit": {
+        "status": 400,
+        "error": {
+          "message": "本回合已確認選牌",
+          "status": "FAILED_PRECONDITION"
+        }
+      }
+    },
+    "game": {
+      "status": "finished",
+      "currentRound": 3,
+      "players": {
+        "大廳小花": {
+          "uid": "lobby-23735604-c46e-4b7d-a549-99a9bc2c3a1e",
+          "health": 0
+        },
+        "大廳阿明": {
+          "uid": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+          "health": 50
+        }
+      }
+    },
+    "ticket": {
+      "alg": "ES256",
+      "kid": "yf6PmXtsFaTt",
+      "iss": "http://localhost:8797",
+      "aud": "auto-chess",
+      "ttl": 300
+    },
+    "wrongTickets": [
+      {
+        "case": "12-wrong-ticket-audience",
+        "shown": "票證不是給這款遊戲的"
+      },
+      {
+        "case": "13-wrong-ticket-forged",
+        "shown": "票證簽章無效"
+      },
+      {
+        "case": "14-wrong-ticket-garbage",
+        "shown": "票證格式錯誤"
+      }
+    ],
+    "relogin": {
+      "uid": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+      "sameAsBefore": true
+    },
+    "firestore": {
+      "game": {
+        "id": "jLq4vNJT3IIQje2KvSJu",
+        "creatorId": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+        "creatorName": "大廳阿明",
+        "creatorCharacter": "warrior",
+        "createdAt": "2026-12-06T20:01:08.187Z",
+        "opponentId": "lobby-23735604-c46e-4b7d-a549-99a9bc2c3a1e",
+        "opponentCharacter": "mage",
+        "opponentName": "大廳小花",
+        "winner": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+        "status": "finished",
+        "updatedAt": "2026-12-06T20:01:26.562Z"
+      },
+      "moves": 3,
+      "history": {
+        "id": "iQ2vZFKMsEvL3brOGgZ4",
+        "gameId": "jLq4vNJT3IIQje2KvSJu",
+        "winner": "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+        "players": [
+          "lobby-f02909f7-a762-4c19-996d-b0653d1c0ef8",
+          "lobby-23735604-c46e-4b7d-a549-99a9bc2c3a1e"
+        ],
+        "totalRounds": 3,
+        "endedAt": "2026-12-06T20:01:26.571Z"
+      }
+    }
+  },
+  "gameId": "jLq4vNJT3IIQje2KvSJu",
+  "pageErrors": []
+}

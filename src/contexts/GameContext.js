@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { auth } from '../firebase/config';
-import { signInAnonymously } from 'firebase/auth';
+import { signInAnonymously, signInWithCustomToken, signOut } from 'firebase/auth';
+import { exchangeLobbyTicket } from '../services/gameService';
+import { isLobbyUid, lobbyLogout, lobbyTicket } from '../services/lobby';
 
 const GameContext = createContext();
 const STORAGE_KEY = 'gameUser';
@@ -29,8 +31,16 @@ export const GameProvider = ({ children }) => {
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (user) {
-        // localStorage 只保留名稱與角色；id 以登入身分為準
-        const player = { ...readStoredProfile(), id: user.uid, isAnonymous: user.isAnonymous };
+        // localStorage 只保留名稱與角色；id 以登入身分為準。大廳帳號的名稱由伺服器寫在 displayName
+        const isLobby = isLobbyUid(user.uid);
+        const stored = readStoredProfile();
+        const player = {
+          ...stored,
+          ...(isLobby && user.displayName ? { name: user.displayName } : {}),
+          id: user.uid,
+          isAnonymous: user.isAnonymous,
+          isLobby
+        };
         setCurrentPlayer(player);
         storePlayer(player);
         setError(null);
@@ -50,6 +60,28 @@ export const GameProvider = ({ children }) => {
 
     return () => unsubscribe();
   }, []);
+
+  // 向大廳要票證、由伺服器驗證後換成 Firebase 自訂 token 登入；回傳大廳暱稱
+  const signInWithLobby = async () => {
+    const { token, name } = await exchangeLobbyTicket(await lobbyTicket());
+    const { user } = await signInWithCustomToken(auth, token);
+    const player = { ...readStoredProfile(), name, id: user.uid, isAnonymous: false, isLobby: true };
+    setCurrentPlayer(player);
+    storePlayer(player);
+    return name;
+  };
+
+  // 登出大廳與本遊戲；之後 onAuthStateChanged 會以新的訪客身分登入
+  const signOutLobby = async () => {
+    try {
+      await lobbyLogout();
+    } catch (logoutError) {
+      console.warn('大廳登出失敗，仍登出本遊戲', logoutError);
+    }
+    localStorage.removeItem(STORAGE_KEY);
+    resetGame();
+    await signOut(auth);
+  };
 
   const updatePlayerName = (name) => {
     if (!currentPlayer) return;
@@ -81,6 +113,8 @@ export const GameProvider = ({ children }) => {
     loading,
     error,
     updatePlayerName,
+    signInWithLobby,
+    signOutLobby,
     selectCharacter,
     resetGame
   };
