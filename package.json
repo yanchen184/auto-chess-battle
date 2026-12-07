@@ -19,6 +19,8 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
+    "test:emulator": "npm --prefix functions run sync && firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database,functions \"react-scripts test --watchAll=false\"",
+    "test:lobby": "npm --prefix functions run sync && firebase emulators:exec --config firebase.emulators.json --project demo-auto-chess --only auth,firestore,database,functions \"npx playwright test --config tests/lobby/playwright.config.mjs\"",
     "eject": "react-scripts eject",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build"
@@ -42,7 +44,9 @@
     ]
   },
   "devDependencies": {
-    "gh-pages": "^6.1.1"
+    "@playwright/test": "^1.65.2",
+    "gh-pages": "^6.1.1",
+    "typescript": "4.9.5"
   },
   "homepage": "https://yanchen184.github.io/auto-chess-battle"
 }

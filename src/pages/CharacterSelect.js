@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useGame } from '../contexts/GameContext';
 import { getAllCharacters } from '../models/characters';
 import { createGame, joinGame } from '../services/gameService';
@@ -121,6 +121,7 @@ const ErrorMessage = styled.p`
 
 const CharacterSelect = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { 
     currentPlayer, 
     selectCharacter, 
@@ -129,7 +130,7 @@ const CharacterSelect = () => {
   } = useGame();
   
   const [characters, setCharacters] = useState([]);
-  const [gameId, setGameId] = useState('');
+  const [gameId, setGameId] = useState(location.state?.gameId ?? '');
   const [playerName, setPlayerName] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);

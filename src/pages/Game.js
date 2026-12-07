@@ -8,8 +8,8 @@ import CardSelection from '../components/game/CardSelection';
 import { AttackPatternLarge } from '../components/game/AttackPatternDisplay';
 import { 
   getGame, 
-  subscribeToGame, 
-  subscribeToGameDoc, 
+  subscribeToGame,
+  subscribeToOwnSelection,
   drawCardsForPlayer,
   selectCards,
   executeRound,
@@ -17,6 +17,7 @@ import {
   // calculateAttackEffect,
   checkGameOver
 } from '../services/gameService';
+import { getCardById } from '../models/cards';
 
 // Styled Components
 const GameContainer = styled.div`
@@ -24,18 +25,33 @@ const GameContainer = styled.div`
   margin: 0 auto;
   padding: 20px;
   color: white;
+
+  @media (max-width: 600px) {
+    padding: 12px;
+  }
 `;
 
 const GameHeader = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-bottom: 20px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
 `;
 
 const Title = styled.h1`
   font-size: 2rem;
   margin: 0;
+  white-space: nowrap;
+
+  @media (max-width: 600px) {
+    font-size: 1.5rem;
+  }
 `;
 
 const GameId = styled.div`
@@ -149,6 +165,8 @@ const ModalContent = styled.div`
   width: 90%;
 `;
 
+const DRAW_MESSAGE = '雙方同時倒下，平手！';
+
 const WinnerTitle = styled.h2`
   font-size: 2rem;
   margin-bottom: 20px;
@@ -166,7 +184,7 @@ const WinnerAvatar = styled.div`
 const Game = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const { currentPlayer, /* currentGame, */ setCurrentGame } = useGame();
+  const { currentPlayer, /* currentGame, */ setCurrentGame, resetGame } = useGame();
   
   // 遊戲狀態
   const [gameState, setGameState] = useState(null);
@@ -177,6 +195,7 @@ const Game = () => {
   // 卡牌選擇
   const [availableCards, setAvailableCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
+  const [ownSelection, setOwnSelection] = useState(null);
   
   // 遊戲邏輯
   const [round, setRound] = useState(0);
@@ -188,59 +207,45 @@ const Game = () => {
   // 計時器
   const [timer/* , setTimer */] = useState(null);
   
-  // 初始化遊戲
+  // 回合操作失敗只顯示提示，不中斷對局畫面
+  const [actionError, setActionError] = useState(null);
+
+  const playerId = currentPlayer?.id;
+  const myCharacter = gameState?.players?.[playerId]?.character;
+
+  // 初始化遊戲並訂閱即時狀態；離開頁面時取消訂閱
   useEffect(() => {
-    if (!gameId || !currentPlayer) {
-      return;
+    if (!gameId || !playerId) {
+      return undefined;
     }
     
+    let cancelled = false;
+    let unsubscribeState = () => {};
+
     const initGame = async () => {
       try {
         setLoading(true);
         setError(null);
         
-        // 獲取遊戲數據
         const gameData = await getGame(gameId);
+        if (cancelled) {
+          return;
+        }
         setCurrentGame(gameData);
         
-        // 監聽遊戲狀態
-        const unsubscribeState = subscribeToGame(gameId, (data) => {
+        unsubscribeState = subscribeToGame(gameId, (data) => {
           setGameState(data);
-          
-          // 設置回合
-          if (data.currentRound !== round) {
-            setRound(data.currentRound);
-          }
-          
-          // 檢查遊戲是否結束
-          const gameOverStatus = checkGameOver(data.players);
-          if (gameOverStatus.isOver) {
+          setRound(data.currentRound || 0);
+          if (checkGameOver(data.players).isOver) {
             setGameOver(true);
           }
         });
         
-        // 監聽遊戲文檔
-        const unsubscribeDoc = subscribeToGameDoc(gameId, (doc) => {
-          // 註釋掉：不需要保存遊戲文檔
-          // setGameDoc(doc);
-        });
-        
-        // 抽取可用卡牌
-        if (gameData.creatorId === currentPlayer.id) {
-          const cards = drawCardsForPlayer(gameData.creatorCharacter, 10);
-          setAvailableCards(cards);
-        } else if (gameData.opponentId === currentPlayer.id) {
-          const cards = drawCardsForPlayer(gameData.opponentCharacter, 10);
-          setAvailableCards(cards);
-        }
-        
         setLoading(false);
-        
-        return () => {
-          unsubscribeState();
-          unsubscribeDoc();
-        };
       } catch (error) {
+        if (cancelled) {
+          return;
+        }
         console.error('初始化遊戲錯誤:', error);
         setError('載入遊戲失敗，請重試');
         setLoading(false);
@@ -248,7 +253,36 @@ const Game = () => {
     };
     
     initGame();
-  }, [gameId, currentPlayer, setCurrentGame, round]);
+
+    return () => {
+      cancelled = true;
+      unsubscribeState();
+    };
+  }, [gameId, playerId, setCurrentGame]);
+
+  // 每回合依即時狀態中的角色重抽手牌，並清掉上一回合的選擇
+  useEffect(() => {
+    if (!myCharacter) {
+      return;
+    }
+    setAvailableCards(drawCardsForPlayer(myCharacter, 10));
+    setSelectedCards([]);
+    setActionError(null);
+  }, [myCharacter, round]);
+
+  // 已確認的出牌存在只有本人能讀的 gameSecrets；重新整理後由此還原
+  useEffect(() => {
+    if (!gameId || !playerId) {
+      return undefined;
+    }
+    return subscribeToOwnSelection(gameId, playerId, setOwnSelection);
+  }, [gameId, playerId]);
+
+  useEffect(() => {
+    if (ownSelection?.round === round && Array.isArray(ownSelection.cards)) {
+      setSelectedCards(ownSelection.cards.map(getCardById).filter(Boolean));
+    }
+  }, [ownSelection, round]);
   
   // 當選擇卡牌時
   const handleSelectCard = (card) => {
@@ -277,10 +311,11 @@ const Game = () => {
       // 將選擇的卡牌ID提交到服務器
       const cardIds = selectedCards.map(card => card.id);
       
-      await selectCards(gameId, currentPlayer.id, cardIds);
+      setActionError(null);
+      await selectCards(gameId, cardIds);
     } catch (error) {
       console.error('確認卡牌選擇錯誤:', error);
-      setError('提交卡牌選擇失敗，請重試');
+      setActionError(`提交卡牌選擇失敗：${error.message}`);
     }
   };
   
@@ -291,10 +326,11 @@ const Game = () => {
     }
     
     try {
+      setActionError(null);
       await executeRound(gameId);
     } catch (error) {
       console.error('執行回合錯誤:', error);
-      setError('執行回合失敗，請重試');
+      setActionError(`執行回合失敗：${error.message}`);
     }
   };
   
@@ -316,7 +352,8 @@ const Game = () => {
   
   // 重新開始遊戲
   const handlePlayAgain = () => {
-    navigate('/character-select');
+    resetGame();
+    navigate('/select');
   };
   
   // 獲取當前玩家資訊
@@ -359,9 +396,11 @@ const Game = () => {
       case 'ready':
         if (currentPlayerInfo && !currentPlayerInfo.isReady) {
           return { message: '請選擇卡牌並確認', color: '#4dabf7' };
-        } else {
-          return { message: '等待對手選擇卡牌...', color: '#aaaaaa' };
         }
+        if (areAllPlayersReady()) {
+          return { message: '雙方已確認，可以執行回合', color: '#37b24d' };
+        }
+        return { message: '等待對手選擇卡牌...', color: '#aaaaaa' };
         
       case 'executing':
         return { message: '回合執行中...', color: '#f59f00' };
@@ -370,6 +409,9 @@ const Game = () => {
         const gameOverStatus = checkGameOver(gameState.players);
         if (gameOverStatus.isOver) {
           const winner = gameState.players[gameOverStatus.winner];
+          if (!winner) {
+            return { message: DRAW_MESSAGE, color: '#aaaaaa' };
+          }
           if (gameOverStatus.winner === currentPlayer.id) {
             return { message: '恭喜你贏得了遊戲！', color: '#37b24d' };
           } else {
@@ -405,21 +447,24 @@ const Game = () => {
     
     const winner = gameState.players[gameOverStatus.winner];
     const isCurrentPlayerWinner = gameOverStatus.winner === currentPlayer?.id;
+    let title = '平手！';
+    let summary = DRAW_MESSAGE;
+    if (winner) {
+      title = isCurrentPlayerWinner ? '勝利！' : '失敗！';
+      summary = isCurrentPlayerWinner ? '恭喜你贏得了遊戲！' : `${winner.name} 贏得了遊戲！`;
+    }
     
     return (
       <GameOverModal>
         <ModalContent>
-          <WinnerTitle color={winner.characterData?.color}>
-            {isCurrentPlayerWinner ? '勝利！' : '失敗！'}
+          <WinnerTitle color={winner?.characterData?.color}>
+            {title}
           </WinnerTitle>
           
-          <WinnerAvatar>{winner.characterData?.avatar}</WinnerAvatar>
+          {winner && <WinnerAvatar>{winner.characterData?.avatar}</WinnerAvatar>}
           
           <div style={{ marginBottom: '20px' }}>
-            {isCurrentPlayerWinner ? 
-              '恭喜你贏得了遊戲！' : 
-              `${winner.name} 贏得了遊戲！`
-            }
+            {summary}
           </div>
           
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
@@ -513,6 +558,11 @@ const Game = () => {
               {statusInfo.message}
             </StatusMessage>
             {timer && <Timer>{timer}</Timer>}
+            {actionError && (
+              <StatusMessage role="alert" color="#ff8787">
+                {actionError}
+              </StatusMessage>
+            )}
           </GameStatus>
           
           {gameState && (

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGame } from '../contexts/GameContext';
-// import { v4 as uuidv4 } from 'uuid';
+import LobbyAccountPanel from '../components/LobbyAccountPanel';
 
 const HomeContainer = styled.div`
   display: flex;
@@ -146,18 +146,17 @@ const FeatureDescription = styled.p`
 
 const Home = () => {
   const navigate = useNavigate();
-  const { currentPlayer, updatePlayerName } = useGame();
+  const { currentPlayer, updatePlayerName, error: authError } = useGame();
   const [playerName, setPlayerName] = useState('');
   const [gameId, setGameId] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  
-  // 從上下文加載玩家名稱（如果有）
+  const isLobbyPlayer = Boolean(currentPlayer?.isLobby);
+
+  // 從上下文加載玩家名稱（如果有）；大廳帳號登出後清空
   useEffect(() => {
-    if (currentPlayer?.name) {
-      setPlayerName(currentPlayer.name);
-    }
-  }, [currentPlayer]);
+    setPlayerName(currentPlayer?.name ?? '');
+  }, [currentPlayer?.name]);
   
   // 處理創建新遊戲
   const handleCreateGame = async () => {
@@ -219,16 +218,18 @@ const Home = () => {
       
       <FormContainer>
         <FormTitle>開始遊戲</FormTitle>
-        
+
+        <LobbyAccountPanel />
+
         <InputGroup>
-          <Label htmlFor="playerName">玩家名稱</Label>
+          <Label htmlFor="playerName">玩家名稱{isLobbyPlayer && '（使用大廳暱稱）'}</Label>
           <Input
             id="playerName"
             type="text"
             placeholder="輸入您的名稱"
             value={playerName}
             onChange={(e) => setPlayerName(e.target.value)}
-            disabled={loading}
+            disabled={loading || isLobbyPlayer}
           />
         </InputGroup>
         
@@ -260,6 +261,7 @@ const Home = () => {
           {loading ? '處理中...' : '加入遊戲'}
         </Button>
         
+        {authError && <ErrorMessage role="alert">{authError}</ErrorMessage>}
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </FormContainer>
       

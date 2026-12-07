@@ -1,28 +1,16 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true,
     "games": {
       "$gameId": {
-        ".read": true,
-        ".write": true,
-        "players": {
-          "$playerId": {
-            ".read": true,
-            ".write": true
-          }
-        },
-        "board": {
-          ".read": true,
-          ".write": true
-        },
-        "turnActions": {
-          ".read": true,
-          ".write": true
-        },
-        "status": {
-          ".read": true,
-          ".write": true
+        ".read": "auth != null && data.child('players').child(auth.uid).exists()",
+        ".write": false
+      }
+    },
+    "gameSecrets": {
+      "$gameId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": false
         }
       }
     }
