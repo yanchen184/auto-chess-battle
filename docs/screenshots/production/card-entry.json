@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-07T20:35:08.807Z",
+  "lobby": "https://game.yanchen.app",
+  "game": "https://autochess.yanchen.app",
+  "results": [
+    {
+      "viewport": "1440",
+      "href": "https://autochess.yanchen.app/",
+      "signedInAs": "驗收阿明",
+      "pageErrors": []
+    },
+    {
+      "viewport": "390",
+      "href": "https://autochess.yanchen.app/",
+      "signedInAs": "驗收阿明",
+      "pageErrors": []
+    }
+  ]
+}
