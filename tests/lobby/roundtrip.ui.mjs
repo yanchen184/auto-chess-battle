@@ -1,27 +1,24 @@
 /**
- * 大廳帳號端對端實測：測試大廳（fakeLobby.mjs）＋ Firebase 模擬器＋真實畫面。
- * 截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
+ * 大廳帳號端對端實測：大廳（game-lobby Worker 或 fakeLobby.mjs，見 lobbyTarget.mjs）＋自走棋 Worker（wrangler dev）＋真實畫面。
+ * 阿明用 1440×900 桌機視窗，小花用 390×844 手機視窗。截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { deserialize } from 'node:v8';
 import { expect, test } from '@playwright/test';
-import { FAKE_LOBBY_DB, GAME_ORIGIN, LOBBY_ORIGIN, SCREENSHOT_DIR } from './lobbyTarget.mjs';
+import {
+  FAKE_LOBBY_DB, GAME_ORIGIN, GAME_STATE_DIR, LOBBY_KIND, LOBBY_ORIGIN, LOBBY_WORKER_DIR, SCREENSHOT_DIR, WORKER_STATE_DIR,
+} from './lobbyTarget.mjs';
 
 const LOBBY = LOBBY_ORIGIN;
 const GAME = GAME_ORIGIN;
-const PROJECT = 'demo-auto-chess';
-const RTDB = 'http://127.0.0.1:19000';
-const FUNCTIONS = `http://127.0.0.1:15001/${PROJECT}/us-central1`;
-const AUTH = 'http://127.0.0.1:19099';
-const FIRESTORE = `http://127.0.0.1:18080/v1/projects/${PROJECT}/databases/(default)/documents`;
 const TICKET_URL = `${LOBBY}/api/ticket?aud=auto-chess`;
 const OUT = SCREENSHOT_DIR;
 const RUN = Date.now().toString(36);
 const PASSWORD = 'auto-chess-2026';
-/** 只放行本機：遊戲、大廳與模擬器 */
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
-/** 固定出牌：戰士阿明三回合內擊倒法師小花（與 onlineMatch.emulator.test.js 的 ONLINE-10 相同） */
+/** 固定出牌：戰士阿明三回合內擊倒法師小花（與 server/test/game.test.js 的完整對局相同） */
 const ROUNDS = [
   { ming: ['前進1格'], hua: ['前進1格'] },
   { ming: ['前進1格', '猛擊'], hua: ['火球術'] },
@@ -29,18 +26,33 @@ const ROUNDS = [
 ];
 
 const account = (name, tag) => ({ name, email: `${tag}-${RUN}@example.test` });
-const evidence = { run: RUN, lobby: { origin: LOBBY }, accounts: {}, uids: {}, checks: {} };
+const MOBILE = { width: 390, height: 844 };
+const evidence = { run: RUN, lobby: { origin: LOBBY, kind: LOBBY_KIND, workerDir: LOBBY_WORKER_DIR || null }, accounts: {}, checks: {} };
 
 mkdirSync(OUT, { recursive: true });
+
+/** wrangler dev 把 Durable Object 存成 <state>/v3/do/<script>-<class>/<id>.sqlite */
+function doFiles(state, name) {
+  const dir = `${state}/v3/do/${name}`;
+  return readdirSync(dir).filter((f) => f.endsWith('.sqlite') && f !== 'metadata.sqlite').map((f) => `${dir}/${f}`);
+}
+
+function readDb(file, sql, ...params) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return db.prepare(sql).all(...params);
+  } finally {
+    db.close();
+  }
+}
 
 async function shot(page, name) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/${name}.png` });
 }
 
-/** 每位玩家一個獨立 browser context，大廳 cookie 與 Firebase 登入互不影響 */
-async function newPlayer(browser, errors) {
-  const context = await browser.newContext();
+async function newPlayer(browser, errors, viewport) {
+  const context = await browser.newContext(viewport ? { viewport, isMobile: true, hasTouch: true } : {});
   await context.route((url) => !LOCAL.test(url.href), (route) => route.abort());
   await context.routeWebSocket((url) => !LOCAL.test(url.href), (ws) => ws.close());
   const page = await context.newPage();
@@ -48,9 +60,11 @@ async function newPlayer(browser, errors) {
   return page;
 }
 
-/** 大廳登入頁註冊；大廳只導回同源或 *.yanchen.app，所以本機會停在大廳首頁 */
+/** 大廳登入頁註冊；註冊後離開登入頁（導回網址依大廳設定） */
+const LOGIN_PAGE = /\/login(\.html)?(\?|$)/;
+
 async function registerOnLobby(page, user, shotName) {
-  await expect(page).toHaveURL(/\/login\.html/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   await page.locator('#tab-register').click();
   const form = page.locator('#form-register');
   await form.locator('input[name=name]').fill(user.name);
@@ -62,7 +76,7 @@ async function registerOnLobby(page, user, shotName) {
 }
 
 async function loginOnLobby(page, user) {
-  await expect(page).toHaveURL(/\/login\.html/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   const form = page.locator('#form-login');
   await form.locator('input[name=email]').fill(user.email);
   await form.locator('input[name=password]').fill(PASSWORD);
@@ -72,80 +86,53 @@ async function loginOnLobby(page, user) {
 
 const panel = (page) => page.getByTestId('lobby-account-panel');
 
-async function enterWithLobby(page, user) {
+async function expectSignedIn(page, user) {
   await expect(panel(page)).toHaveAttribute('data-status', 'signed-in');
-  const enter = page.getByTestId('lobby-enter-button');
-  await expect(enter).toHaveText(`以大廳帳號「${user.name}」進入`);
-  await enter.click();
-  // 第一次呼叫 lobbyLogin 時 Functions 模擬器要冷啟動
-  await expect(panel(page)).toHaveAttribute('data-status', 'lobby-player', { timeout: 60000 });
   await expect(page.getByTestId('lobby-player-name')).toHaveText(user.name);
 }
 
-/** 從遊戲頁面用瀏覽器的大廳 cookie 讀大廳 API（跟遊戲 SDK 一樣走 CORS + credentials） */
 const lobbyGet = (page, url) => page.evaluate(async (u) => {
   const response = await fetch(u, { credentials: 'include' });
   return { status: response.status, body: await response.json() };
 }, url);
 
-/** 拿這個 context 的大廳票證，走與遊戲相同的 lobbyLogin → signInWithCustomToken，取得同一個 uid 的 ID token */
-async function lobbyIdToken(page) {
-  const { status, body } = await lobbyGet(page, TICKET_URL);
+const freshTicket = async (page, aud = 'auto-chess') => {
+  const { status, body } = await lobbyGet(page, `${LOBBY}/api/ticket?aud=${aud}`);
   expect(status).toBe(200);
-  const login = await callable('lobbyLogin', { ticket: body.ticket });
-  expect(login.status).toBe(200);
-  const sign = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=demo-api-key`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: login.body.result.token, returnSecureToken: true }),
-  });
-  const { idToken } = await sign.json();
-  return { uid: login.body.result.uid, idToken };
-}
+  return body.ticket;
+};
 
-async function callable(name, data, idToken) {
-  const response = await fetch(`${FUNCTIONS}/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
-    body: JSON.stringify({ data }),
-  });
-  return { status: response.status, body: await response.json() };
-}
-
-/** 以玩家 ID token 走安全規則存取 RTDB */
-async function rtdb(method, path, idToken, body) {
-  const auth = idToken ? `&auth=${idToken}` : '';
-  const response = await fetch(`${RTDB}/${path}.json?ns=${PROJECT}${auth}`, {
+async function api(path, { ticket, method = 'GET', body } = {}) {
+  const response = await fetch(`${GAME}${path}`, {
     method,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { ...(ticket ? { authorization: `Bearer ${ticket}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
-  const text = await response.text();
-  return { status: response.status, error: response.ok ? null : (JSON.parse(text).error ?? text.slice(0, 120)) };
+  return { status: response.status, body: await response.json().catch(() => null) };
 }
 
-/** 模擬器管理者讀取，不受安全規則限制 */
-async function ownerRead(path) {
-  const response = await fetch(`${RTDB}/${path}.json?ns=${PROJECT}`, { headers: { Authorization: 'Bearer owner' } });
-  return response.json();
-}
-
-function fromFirestore(value) {
-  if ('stringValue' in value) return value.stringValue;
-  if ('integerValue' in value) return Number(value.integerValue);
-  if ('doubleValue' in value) return value.doubleValue;
-  if ('booleanValue' in value) return value.booleanValue;
-  if ('nullValue' in value) return null;
-  if ('timestampValue' in value) return value.timestampValue;
-  if ('arrayValue' in value) return (value.arrayValue.values ?? []).map(fromFirestore);
-  if ('mapValue' in value) return fields(value.mapValue.fields ?? {});
-  return value;
-}
-const fields = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, fromFirestore(v)]));
-
-async function firestoreList(collection) {
-  const response = await fetch(`${FIRESTORE}/${collection}`, { headers: { Authorization: 'Bearer owner' } });
-  const { documents = [] } = await response.json();
-  return documents.map((d) => ({ id: d.name.split('/').pop(), ...fields(d.fields ?? {}) }));
+/** 以票證開對局 WebSocket，回傳伺服器第一個回覆（state 或 auth-failed）與關閉碼 */
+function socketReply(gameId, ticket) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${GAME.replace('http', 'ws')}/api/games/${gameId}/socket`);
+    let first = null;
+    const timer = setTimeout(() => reject(new Error('socket timeout')), 15000);
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.type === 'welcome') return;
+      first ??= message;
+      if (message.type === 'state') {
+        clearTimeout(timer);
+        ws.close();
+        resolve({ first, code: null });
+      }
+    };
+    ws.onclose = (event) => {
+      clearTimeout(timer);
+      resolve({ first, code: event.code });
+    };
+  });
 }
 
 const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
@@ -178,17 +165,6 @@ th{background:#334155}.count{color:#94a3b8;margin:8px 0 0;font-size:12px}</style
   await page.close();
 }
 
-/** 用 page.route 把大廳回給遊戲的票證換掉，模擬錯誤或偽造的票證 */
-async function serveTicket(page, ticket) {
-  await page.unroute(TICKET_URL);
-  await page.route(TICKET_URL, (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    headers: { 'Access-Control-Allow-Origin': GAME, 'Access-Control-Allow-Credentials': 'true' },
-    body: JSON.stringify({ ticket, expiresIn: 300 }),
-  }));
-}
-
 /** 依序點選手牌（點選順序就是出牌順序）並確認 */
 async function playCards(page, names) {
   await expect(page.getByText(/已選擇卡牌 \(0\/3\)/)).toBeVisible();
@@ -199,254 +175,182 @@ async function playCards(page, names) {
   await expect(page.getByRole('button', { name: '已確認' })).toBeVisible();
 }
 
-test('大廳帳號登入、伺服器身分權限、完整對局、錯票與登出', async ({ browser }) => {
+test('大廳帳號登入、對局伺服器驗票、完整對局、錯票與登出', async ({ browser }) => {
   const errors = [];
   const ming = account('大廳阿明', 'ming');
   const hua = account('大廳小花', 'hua');
   const mallory = account('大廳試錯', 'mallory');
   evidence.accounts = { ming, hua, mallory };
 
-  // 1. 阿明：首頁看到大廳帳號區 → 到大廳註冊 → 回遊戲一鍵以大廳帳號進入
+  // 1. 阿明（桌機）：未登入只能前往大廳 → 註冊 → 回遊戲直接是大廳身分
   const a = await newPlayer(browser, errors);
   await a.goto('/');
   await expect(panel(a)).toHaveAttribute('data-status', 'signed-out');
-  await expect(a.getByTestId('lobby-login-button')).toHaveText('登入遊戲王大廳');
-  await shot(a, '01-home-signed-out');
+  await expect(a.getByRole('button', { name: '創建新遊戲' })).toBeDisabled();
+  await shot(a, '01-home-signed-out-1440');
   await a.getByTestId('lobby-login-button').click();
-  await registerOnLobby(a, ming, '02-lobby-register');
+  await registerOnLobby(a, ming, '02-lobby-register-1440');
   await a.goto(`${GAME}/`);
-  await expect(panel(a)).toHaveAttribute('data-status', 'signed-in');
-  await shot(a, '03-lobby-enter-button');
-  await enterWithLobby(a, ming);
-  await expect(a.locator('#playerName')).toBeDisabled();
-  await shot(a, '04-lobby-player');
+  await expectSignedIn(a, ming);
+  await shot(a, '03-home-signed-in-1440');
 
   // 2. 阿明選戰士建立對戰
   await a.getByRole('button', { name: '創建新遊戲' }).click();
+  await expect(a.getByTestId('playing-as')).toContainText(ming.name);
   await a.getByText('戰士', { exact: true }).first().click();
   await a.getByRole('button', { name: '創建新遊戲' }).click();
   await a.waitForURL(/#\/game\/[^/]+$/);
   const gameId = decodeURIComponent(a.url().split('#/game/')[1]);
   evidence.gameId = gameId;
   await expect(a.getByText('等待對手加入...')).toBeVisible();
-  await shot(a, '05-waiting-opponent');
+  await shot(a, '04-waiting-opponent-1440');
 
-  // 3. 小花用大廳帳號進入，選法師加入，名稱欄刻意改成「冒名者」
-  const b = await newPlayer(browser, errors);
+  // 3. 小花（手機）登入大廳後選法師加入
+  const b = await newPlayer(browser, errors, MOBILE);
   await b.goto(`${LOBBY}/login.html`);
   await registerOnLobby(b, hua);
   await b.goto(`${GAME}/`);
-  await enterWithLobby(b, hua);
+  await expectSignedIn(b, hua);
+  await shot(b, '05-home-signed-in-390');
   await b.locator('#gameId').fill(gameId);
   await b.getByRole('button', { name: '加入遊戲' }).click();
   await b.getByText('法師', { exact: true }).first().click();
-  await b.getByPlaceholder('輸入你的名稱').fill('冒名者');
-  await shot(b, '06-join-as-impostor-name');
+  await shot(b, '06-join-390');
   await b.getByRole('button', { name: '加入遊戲' }).click();
   await b.waitForURL(new RegExp(`#/game/${gameId}$`));
   await expect(a.getByText('請選擇卡牌並確認')).toBeVisible();
   await expect(b.getByText('請選擇卡牌並確認')).toBeVisible();
-  await shot(a, '07-table-ming');
-  await shot(b, '08-table-hua');
+  await shot(a, '07-table-1440');
+  await shot(b, '08-table-390');
 
-  const joinedGame = await ownerRead(`games/${gameId}`);
-  const uidByName = Object.fromEntries(Object.entries(joinedGame.players).map(([uid, p]) => [p.name, uid]));
-  const tokens = { ming: await lobbyIdToken(a), hua: await lobbyIdToken(b) };
-  expect(uidByName[ming.name]).toBe(tokens.ming.uid);
-  expect(uidByName[hua.name]).toBe(tokens.hua.uid);
-  expect(tokens.ming.uid).toMatch(/^lobby-/);
-  evidence.uids = { ming: tokens.ming.uid, hua: tokens.hua.uid };
-
-  // 4. 伺服器身分權限：不在這局的大廳帳號與未登入呼叫都被拒絕
+  // 4. 不在這局的大廳帳號：連線驗票通過但拿不到對局；加入已滿的對局被拒；沒帶票證被拒
   const m = await newPlayer(browser, errors);
   await m.goto(`${LOBBY}/login.html`);
   await registerOnLobby(m, mallory);
   await m.goto(`${GAME}/`);
-  const outsider = await lobbyIdToken(m);
-  evidence.uids.mallory = outsider.uid;
-  const outsiderChecks = {
-    submitCards: await callable('submitCards', { gameId, cardIds: ['move_forward_1'] }, outsider.idToken),
-    executeRound: await callable('executeRound', { gameId }, outsider.idToken),
-    submitSignedOut: await callable('submitCards', { gameId, cardIds: ['move_forward_1'] }),
-  };
-  expect(outsiderChecks.submitCards.body.error.status).toBe('NOT_FOUND');
-  expect(outsiderChecks.executeRound.body.error.status).toBe('NOT_FOUND');
-  expect(outsiderChecks.submitSignedOut.body.error.status).toBe('UNAUTHENTICATED');
-  const outsiderRead = await rtdb('GET', `games/${gameId}`, outsider.idToken);
-  expect(outsiderRead.status).toBe(401);
-  evidence.checks.outsider = {
-    submitCards: outsiderChecks.submitCards.body.error,
-    executeRound: outsiderChecks.executeRound.body.error,
-    submitSignedOut: outsiderChecks.submitSignedOut.body.error,
-    readGame: outsiderRead,
-  };
-  expect(JSON.stringify(await ownerRead(`games/${gameId}`))).toBe(JSON.stringify(joinedGame));
+  await expectSignedIn(m, mallory);
+  const outsiderSocket = await socketReply(gameId, await freshTicket(m));
+  const outsiderJoin = await api(`/api/games/${gameId}/join`, { method: 'POST', ticket: await freshTicket(m), body: { character: 'rogue' } });
+  const signedOut = await api('/api/games', { method: 'POST', body: { character: 'rogue' } });
+  expect(outsiderSocket.first).toMatchObject({ type: 'auth-failed', status: 404 });
+  expect(outsiderSocket.code).toBe(4401);
+  expect(outsiderJoin.status).toBe(409);
+  expect(signedOut.status).toBe(401);
+  evidence.checks.outsider = { socket: outsiderSocket, join: outsiderJoin, createSignedOut: signedOut };
 
-  // 5. 三回合用畫面打完；第一回合雙方確認後檢查出牌保密與寫入權限
+  // 5. 三回合用畫面打完；第一回合雙方確認後，用小花的票證看伺服器只回她自己的出牌
   evidence.checks.rounds = [];
   for (const [index, round] of ROUNDS.entries()) {
     await playCards(a, round.ming);
     await playCards(b, round.hua);
     await expect(a.getByText('雙方已確認，可以執行回合')).toBeVisible();
     if (index === 0) {
-      await shot(a, '09-both-confirmed');
-      const base = `games/${gameId}`;
-      const access = {
-        readOwnSecret: await rtdb('GET', `gameSecrets/${gameId}/${tokens.hua.uid}`, tokens.hua.idToken),
-        readOtherSecret: await rtdb('GET', `gameSecrets/${gameId}/${tokens.ming.uid}`, tokens.hua.idToken),
-        readMemberGame: await rtdb('GET', base, tokens.hua.idToken),
-        readGameSignedOut: await rtdb('GET', base, null),
-        writeStatus: await rtdb('PUT', `${base}/status`, tokens.hua.idToken, 'finished'),
-        writeOwnName: await rtdb('PUT', `${base}/players/${tokens.hua.uid}/name`, tokens.hua.idToken, '改名'),
-        writeOwnSecret: await rtdb('PUT', `gameSecrets/${gameId}/${tokens.hua.uid}`, tokens.hua.idToken, { round: 1, cards: ['attack_meteor'] }),
-      };
-      const resubmit = await callable('submitCards', { gameId, cardIds: ['move_backward_1'] }, tokens.hua.idToken);
-      expect(access.readOwnSecret.status).toBe(200);
-      expect(access.readMemberGame.status).toBe(200);
-      for (const key of ['readOtherSecret', 'readGameSignedOut', 'writeStatus', 'writeOwnName', 'writeOwnSecret']) {
-        expect(access[key].status, key).toBe(401);
-      }
-      expect(resubmit.body.error.status).toBe('FAILED_PRECONDITION');
-      evidence.checks.access = { ...access, resubmit: { status: resubmit.status, error: resubmit.body.error } };
+      await shot(a, '09-both-confirmed-1440');
+      const view = await socketReply(gameId, await freshTicket(b));
+      const players = Object.values(view.first.game.players);
+      expect(view.first.ownSelection).toEqual({ round: 0, cards: ['move_forward_1'] });
+      expect(players.every((p) => p.selectedCards === undefined)).toBe(true);
+      evidence.checks.secrecy = { huaOwnSelection: view.first.ownSelection, playerFields: Object.keys(players[0]) };
     }
     await a.getByRole('button', { name: '執行回合' }).click();
-    await expect.poll(async () => (await ownerRead(`games/${gameId}/currentRound`)), { timeout: 30000 }).toBe(index + 1);
+    if (index < ROUNDS.length - 1) {
+      await expect(a.getByText(/已選擇卡牌 \(0\/3\)/)).toBeVisible({ timeout: 30000 });
+      await expect(b.getByText(/已選擇卡牌 \(0\/3\)/)).toBeVisible({ timeout: 30000 });
+    }
     evidence.checks.rounds.push({ round: index + 1, ming: round.ming, hua: round.hua });
-    if (index < ROUNDS.length - 1) await expect(a.getByText(`回合 ${index + 1}`, { exact: true })).toBeVisible();
   }
 
   await expect(a.getByText('勝利！')).toBeVisible({ timeout: 30000 });
   await expect(b.getByText('失敗！')).toBeVisible({ timeout: 30000 });
-  await shot(a, '10-finished-ming-win');
-  await shot(b, '11-finished-hua-lose');
-  const finished = await ownerRead(`games/${gameId}`);
-  expect(finished.status).toBe('finished');
-  // 6. 伺服器採用大廳暱稱，不採用客戶端送的「冒名者」
-  expect(finished.players[tokens.hua.uid].name).toBe(hua.name);
-  expect(await ownerRead(`gameSecrets/${gameId}`)).toBeNull();
-  evidence.checks.game = {
-    status: finished.status,
-    currentRound: finished.currentRound,
-    players: Object.fromEntries(Object.entries(finished.players).map(([uid, p]) => [p.name, { uid, health: p.health ?? null }])),
-  };
+  await shot(a, '10-finished-win-1440');
+  await shot(b, '11-finished-lose-390');
 
-  // 7. 錯票：試錯在首頁把大廳回給遊戲的票證換成別款遊戲的、偽造帳號的、亂碼，各自被伺服器拒絕
-  await m.reload();
-  await expect(panel(m)).toHaveAttribute('data-status', 'signed-in');
-  const chess = await lobbyGet(m, `${LOBBY}/api/ticket?aud=chess`);
-  const real = await lobbyGet(m, TICKET_URL);
-  const [header, payload, signature] = real.body.ticket.split('.');
+  // 6. 錯票：別款遊戲的票、偽造簽章、亂碼、用過的票，伺服器一律 401
+  const chess = await freshTicket(m, 'chess');
+  const real = await freshTicket(m);
+  const [header, payload, signature] = real.split('.');
   const claims = decode(payload);
   expect(decode(header).alg).toBe('ES256');
-  expect(claims.iss).toBe(LOBBY);
-  expect(claims.aud).toBe('auto-chess');
-  evidence.checks.ticket = { alg: decode(header).alg, kid: decode(header).kid ?? null, iss: claims.iss, aud: claims.aud, ttl: claims.exp - claims.iat };
-  const forged = `${header}.${encode({ ...claims, sub: tokens.ming.uid.replace(/^lobby-/, '') })}.${signature}`;
-  const wrong = [
-    ['12-wrong-ticket-audience', chess.body.ticket, '票證不是給這款遊戲的'],
-    ['13-wrong-ticket-forged', forged, '票證簽章無效'],
-    ['14-wrong-ticket-garbage', 'not-a-ticket', '票證格式錯誤'],
-  ];
-  evidence.checks.wrongTickets = [];
-  for (const [name, ticket, message] of wrong) {
-    await serveTicket(m, ticket);
-    await m.getByTestId('lobby-enter-button').click();
-    await expect(m.getByTestId('lobby-error')).toHaveText(message);
-    await expect(panel(m)).toHaveAttribute('data-status', 'signed-in');
-    await shot(m, name);
-    evidence.checks.wrongTickets.push({ case: name, shown: await m.getByTestId('lobby-error').innerText() });
-  }
-  await m.unroute(TICKET_URL);
-  await enterWithLobby(m, mallory);
-  await shot(m, '15-real-ticket-after-wrong');
+  expect(claims).toMatchObject({ iss: LOBBY, aud: 'auto-chess' });
+  const forged = `${header}.${encode({ ...claims, name: '冒名者' })}.${signature}`;
+  const firstUse = await api('/api/me/games', { ticket: real });
+  const wrong = {
+    otherGame: await api('/api/me/games', { ticket: chess }),
+    forged: await api('/api/me/games', { ticket: forged }),
+    garbage: await api('/api/me/games', { ticket: 'not-a-ticket' }),
+    replayed: await api('/api/me/games', { ticket: real }),
+  };
+  expect(firstUse.status).toBe(200);
+  for (const [name, result] of Object.entries(wrong)) expect(result.status, name).toBe(401);
+  expect(wrong.replayed.body.error).toBe('票證已使用過');
+  evidence.checks.ticket = { alg: decode(header).alg, iss: claims.iss, aud: claims.aud, jti: claims.jti, ttl: claims.exp - claims.iat, firstUse: firstUse.status };
+  evidence.checks.wrongTickets = Object.fromEntries(Object.entries(wrong).map(([k, v]) => [k, { status: v.status, error: v.body?.error }]));
 
-  // 8. 登出：一併登出大廳；阿明再從大廳登入回到同一個 uid
+  // 7. 紀錄頁：阿明看到這局，角色勝率取自對局伺服器
   await a.getByRole('button', { name: '返回首頁' }).click();
-  await expect(panel(a)).toHaveAttribute('data-status', 'lobby-player');
+  await a.goto(`${GAME}/#/admin`);
+  await expect(a.getByText(`${gameId.slice(0, 8)}...`)).toBeVisible();
+  await shot(a, '12-records-1440');
+
+  // 8. 登出：一併登出大廳；重新整理仍是登出；再從大廳登入回到同一個大廳身分
+  await a.goto(`${GAME}/`);
   await a.getByTestId('lobby-logout-button').click();
   await expect(panel(a)).toHaveAttribute('data-status', 'signed-out');
   expect((await lobbyGet(a, `${LOBBY}/api/session`)).body.user).toBeNull();
   await a.reload();
   await expect(panel(a)).toHaveAttribute('data-status', 'signed-out');
-  await expect(a.locator('#playerName')).toBeEnabled();
-  await shot(a, '16-logout');
-
+  await shot(a, '13-logout-1440');
+  await b.getByRole('button', { name: '返回首頁' }).click();
+  await b.getByTestId('lobby-logout-button').click();
+  await expect(panel(b)).toHaveAttribute('data-status', 'signed-out');
+  await shot(b, '14-logout-390');
   await a.getByTestId('lobby-login-button').click();
   await loginOnLobby(a, ming);
   await a.goto(`${GAME}/`);
-  await enterWithLobby(a, ming);
-  const relogin = await lobbyIdToken(a);
-  expect(relogin.uid).toBe(tokens.ming.uid);
-  await shot(a, '17-relogin-same-uid');
-  evidence.checks.relogin = { uid: relogin.uid, sameAsBefore: relogin.uid === tokens.ming.uid };
+  await expectSignedIn(a, ming);
+  const mine = await api('/api/me/games', { ticket: await freshTicket(a) });
+  expect(mine.body.games.map((g) => g.id)).toContain(gameId);
 
-  // 9. 資料庫截圖：大廳 SQLite、Auth 模擬器帳號、RTDB 對局與權限、Firestore 紀錄
+  // 9. 資料庫截圖：大廳帳號、對局伺服器 Directory 與 GameRoom
   const emails = [ming, hua, mallory].map((u) => `'${u.email}'`).join(', ');
   const lobbySql = `SELECT id, name, email, datetime(created_at / 1000, 'unixepoch') AS created_utc
 FROM users WHERE email IN (${emails}) ORDER BY created_at`;
-  const sessionSql = `SELECT u.name, COUNT(s.token_hash) AS active_sessions
-FROM users u LEFT JOIN sessions s ON s.user_id = u.id
-WHERE u.email IN (${emails}) GROUP BY u.id ORDER BY u.created_at`;
-  const lobbyDb = new DatabaseSync(FAKE_LOBBY_DB, { readOnly: true });
-  const lobbyRows = lobbyDb.prepare(lobbySql).all();
-  const sessionRows = lobbyDb.prepare(sessionSql).all();
-  lobbyDb.close();
+  const lobbyDbPath = LOBBY_KIND === 'fake' ? FAKE_LOBBY_DB : doFiles(WORKER_STATE_DIR, 'game-lobby-AccountStore')[0];
+  const lobbyRows = readDb(lobbyDbPath, lobbySql);
   expect(lobbyRows.map((r) => r.name)).toEqual([ming.name, hua.name, mallory.name]);
-  await dbShot(browser, 'd01-db-lobby-users', '測試大廳 SQLite：users 與 sessions', `檔案：${FAKE_LOBBY_DB}。三個大廳帳號；阿明登出後重新登入，所以只剩新的 session。密碼雜湊不列出。`, [
+  const idOf = Object.fromEntries(lobbyRows.map((r) => [r.name, r.id]));
+
+  const [directoryPath] = doFiles(GAME_STATE_DIR, 'auto-chess-Directory');
+  const gamesSql = `SELECT id, creator_id, creator_name, creator_character, opponent_id, opponent_name, opponent_character, status, winner
+FROM games WHERE id = ?`;
+  const gameRows = readDb(directoryPath, gamesSql, gameId);
+  expect(gameRows).toEqual([{
+    id: gameId,
+    creator_id: idOf[ming.name], creator_name: ming.name, creator_character: 'warrior',
+    opponent_id: idOf[hua.name], opponent_name: hua.name, opponent_character: 'mage',
+    status: 'finished', winner: idOf[ming.name],
+  }]);
+  const ticketSql = 'SELECT jti, datetime(exp, \'unixepoch\') AS exp_utc FROM used_tickets WHERE jti = ?';
+  const ticketRows = readDb(directoryPath, ticketSql, claims.jti);
+  expect(ticketRows).toHaveLength(1);
+
+  const roomSql = 'SELECT key, value FROM _cf_KV WHERE key = \'game\'';
+  const roomRow = doFiles(GAME_STATE_DIR, 'auto-chess-GameRoom')
+    .map((file) => readDb(file, roomSql)[0])
+    // storage.put 的值以 V8 序列化格式存放
+    .map((row) => row && deserialize(Buffer.from(row.value)))
+    .find((game) => game?.id === gameId);
+  expect(roomRow.status).toBe('finished');
+  const roomPlayers = Object.entries(roomRow.players).map(([id, p]) => ({ id, name: p.name, character: p.character, health: p.health, isReady: p.isReady }));
+  evidence.checks.db = { lobbyUsers: lobbyRows, games: gameRows, usedTicket: ticketRows[0], room: { status: roomRow.status, winner: roomRow.winner, currentRound: roomRow.currentRound, players: roomPlayers } };
+
+  await dbShot(browser, 'd01-db-lobby-users', '大廳帳號（users）', `檔案：${lobbyDbPath}。users.id 就是票證的 sub，也是對局伺服器記錄的玩家 ID。密碼雜湊不列出。`, [
     section(lobbySql, lobbyRows),
-    section(sessionSql, sessionRows),
   ]);
-
-  const authUrl = `${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:query`;
-  const authRes = await fetch(authUrl, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ returnUserInfo: true }),
-  });
-  // lobby claim 由 custom token 帶進 ID token，不寫進使用者記錄，所以從本次取得的 ID token 解出來對照
-  const claimsByUid = new Map([tokens.ming, tokens.hua, outsider].map((t) => {
-    const { lobby, lobbyName } = decode(t.idToken.split('.')[1]);
-    return [t.uid, { lobby, lobbyName }];
-  }));
-  const authRows = ((await authRes.json()).userInfo ?? [])
-    .sort((x, y) => Number(x.createdAt) - Number(y.createdAt))
-    .map((u) => ({ localId: u.localId, displayName: u.displayName ?? null, idTokenClaims: claimsByUid.get(u.localId) ?? null }));
-  for (const row of lobbyRows) {
-    const auth = authRows.find((r) => r.localId === `lobby-${row.id}`);
-    expect(auth?.displayName).toBe(row.name);
-    expect(auth?.idTokenClaims).toEqual({ lobby: true, lobbyName: row.name });
-  }
-  await dbShot(browser, 'd02-db-auth-accounts', 'Firebase Auth 模擬器帳號', 'uid = lobby-<大廳 users.id>，顯示名稱等於大廳暱稱；idTokenClaims 取自各帳號本次 ID token 的 lobby 宣告（不存於使用者記錄）。', [
-    section(`POST ${authUrl}\nAuthorization: Bearer owner   {"returnUserInfo": true}`, authRows),
-  ]);
-
-  const gameRows = Object.entries(finished.players).map(([uid, p]) => ({ uid, name: p.name, character: p.character ?? null, health: p.health ?? null, isReady: p.isReady ?? null }));
-  const accessRows = [
-    ...Object.entries(evidence.checks.outsider).map(([check, r]) => ({ who: '大廳試錯（非成員）', check, status: r.status, error: r.error ?? r.message ?? null })),
-    ...Object.entries(evidence.checks.access).map(([check, r]) => ({ who: '大廳小花（成員）', check, status: r.status, error: r.error ?? null })),
-  ];
-  await dbShot(browser, 'd03-db-rtdb-game', 'Realtime Database 模擬器：對局與權限檢查', '對局結束後讀取：小花送出「冒名者」，伺服器存的是大廳暱稱；回合結算後 gameSecrets 已清空；越權讀寫都是 401 或被 callable 拒絕。', [
-    section(`GET ${RTDB}/games/${gameId}.json?ns=${PROJECT}\nAuthorization: Bearer owner   (模擬器管理者讀取，不受安全規則限制)\n→ status = ${finished.status}, currentRound = ${finished.currentRound}`, gameRows),
-    section(`GET ${RTDB}/gameSecrets/${gameId}.json?ns=${PROJECT}  (Bearer owner)\n→ ${JSON.stringify(await ownerRead(`gameSecrets/${gameId}`))}`, []),
-    section('玩家 ID token 的 RTDB REST 存取（?auth=<idToken>）與 callable 呼叫', accessRows),
-  ]);
-
-  const fsGames = (await firestoreList('games')).filter((d) => d.id === gameId);
-  const fsMoves = (await firestoreList('game_moves')).filter((d) => d.gameId === gameId)
-    .sort((x, y) => x.roundNumber - y.roundNumber)
-    .map((d) => ({ roundNumber: d.roundNumber, moves: d.moves }));
-  const fsHistory = (await firestoreList('game_history')).filter((d) => d.gameId === gameId);
-  expect(fsGames).toHaveLength(1);
-  expect(fsGames[0].creatorName).toBe(ming.name);
-  expect(fsGames[0].opponentName).toBe(hua.name);
-  expect(fsGames[0].status).toBe('finished');
-  expect(fsMoves).toHaveLength(ROUNDS.length);
-  expect(fsHistory).toHaveLength(1);
-  evidence.checks.firestore = { game: fsGames[0], moves: fsMoves.length, history: fsHistory[0] };
-  await dbShot(browser, 'd04-db-firestore', 'Firestore 模擬器：對局紀錄', 'games 的建立者與對手名稱是大廳暱稱；每回合一筆 game_moves；結束時寫一筆 game_history。', [
-    section(`GET ${FIRESTORE}/games  (Bearer owner)  → id = ${gameId}`, fsGames.map(({ id, creatorId, creatorName, creatorCharacter, opponentId, opponentName, opponentCharacter, status, winner }) => ({ id, creatorId, creatorName, creatorCharacter, opponentId, opponentName, opponentCharacter, status, winner }))),
-    section(`GET ${FIRESTORE}/game_moves  (Bearer owner)  → gameId = ${gameId}`, fsMoves),
-    section(`GET ${FIRESTORE}/game_history  (Bearer owner)  → gameId = ${gameId}`, fsHistory.map(({ gameId: g, winner, players, totalRounds, endedAt }) => ({ gameId: g, winner, players, totalRounds, endedAt }))),
+  await dbShot(browser, 'd02-db-game-server', '自走棋 Worker：Directory 與 GameRoom', '對局結束後讀取：建立者、對手 ID 等於大廳 users.id，名稱取自票證；用過的票證 jti 記在 used_tickets；GameRoom 存的對局狀態是 finished。', [
+    section(`${directoryPath}\n${gamesSql.replace('?', `'${gameId}'`)}`, gameRows),
+    section(`${ticketSql.replace('?', `'${claims.jti}'`)}`, ticketRows),
+    section(`auto-chess-GameRoom/*.sqlite\n${roomSql}\n→ status = ${roomRow.status}, winner = ${roomRow.winner}, currentRound = ${roomRow.currentRound}`, roomPlayers),
   ]);
 
   evidence.pageErrors = errors;

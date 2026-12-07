@@ -1,5 +1,4 @@
-// 回合規則與結算。不依賴 Firebase；畫面與 functions/ 的伺服器結算共用同一份。
-// functions/ 以 `npm --prefix functions run sync` 複製本檔與 src/models 的卡牌、角色資料。
+// 回合規則與結算。畫面與 server/src/game.js 的伺服器結算共用同一份。
 import { getCardById } from '../models/cards.js';
 import { getCharacterById } from '../models/characters.js';
 
@@ -73,7 +72,7 @@ export const calculateAttackEffect = (boardState, playerPosition, card, playerNu
   return affectedPositions;
 };
 
-// 雙方同時歸零為平手（winner 為 null），依 src/firebase/gameService.js finishTurn
+// 雙方同時歸零為平手（winner 為 null）
 export const checkGameOver = (players) => {
   if (!players) return { isOver: false, winner: null };
   const playerIds = Object.keys(players);
@@ -104,7 +103,6 @@ export const validateSelection = (player, cardIds) => {
 };
 
 // 回合結束回復角色初始魔力的一半（無條件捨去），不超過初始魔力。
-// 規則依 src/firebase/gameService.js finishTurn。
 export const recoverMana = (player) => {
   const maxMana = getCharacterById(player.character)?.mana ?? player.mana;
   return Math.min(player.mana + Math.floor(maxMana / 2), maxMana);

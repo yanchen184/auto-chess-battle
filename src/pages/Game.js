@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGame } from '../contexts/GameContext';
@@ -6,17 +6,8 @@ import GameBoard from '../components/game/GameBoard';
 import PlayerStatus from '../components/game/PlayerStatus';
 import CardSelection from '../components/game/CardSelection';
 import { AttackPatternLarge } from '../components/game/AttackPatternDisplay';
-import { 
-  getGame, 
-  subscribeToGame,
-  subscribeToOwnSelection,
-  drawCardsForPlayer,
-  selectCards,
-  executeRound,
-  // isValidMove,
-  // calculateAttackEffect,
-  checkGameOver
-} from '../services/gameService';
+import { connectGame, drawCardsForPlayer, checkGameOver } from '../services/gameService';
+import { describeLobbyError } from '../services/lobby';
 import { getCardById } from '../models/cards';
 
 // Styled Components
@@ -213,50 +204,36 @@ const Game = () => {
   const playerId = currentPlayer?.id;
   const myCharacter = gameState?.players?.[playerId]?.character;
 
-  // 初始化遊戲並訂閱即時狀態；離開頁面時取消訂閱
+  // 連上對局伺服器；伺服器推送對局狀態與本人這回合已確認的出牌。離開頁面時斷線
+  const connectionRef = useRef(null);
   useEffect(() => {
     if (!gameId || !playerId) {
       return undefined;
     }
-    
-    let cancelled = false;
-    let unsubscribeState = () => {};
-
-    const initGame = async () => {
-      try {
-        setLoading(true);
+    setLoading(true);
+    setError(null);
+    const connection = connectGame(gameId, {
+      onState: ({ game, ownSelection: selection }) => {
         setError(null);
-        
-        const gameData = await getGame(gameId);
-        if (cancelled) {
-          return;
+        setGameState(game);
+        setCurrentGame(game);
+        setOwnSelection(selection);
+        setRound(game.currentRound || 0);
+        if (checkGameOver(game.players).isOver) {
+          setGameOver(true);
         }
-        setCurrentGame(gameData);
-        
-        unsubscribeState = subscribeToGame(gameId, (data) => {
-          setGameState(data);
-          setRound(data.currentRound || 0);
-          if (checkGameOver(data.players).isOver) {
-            setGameOver(true);
-          }
-        });
-        
         setLoading(false);
-      } catch (error) {
-        if (cancelled) {
-          return;
-        }
-        console.error('初始化遊戲錯誤:', error);
-        setError('載入遊戲失敗，請重試');
+      },
+      onError: (connectionError) => {
+        console.error('對局連線錯誤:', connectionError);
+        setError(describeLobbyError(connectionError));
         setLoading(false);
       }
-    };
-    
-    initGame();
-
+    });
+    connectionRef.current = connection;
     return () => {
-      cancelled = true;
-      unsubscribeState();
+      connection.close();
+      connectionRef.current = null;
     };
   }, [gameId, playerId, setCurrentGame]);
 
@@ -270,14 +247,7 @@ const Game = () => {
     setActionError(null);
   }, [myCharacter, round]);
 
-  // 已確認的出牌存在只有本人能讀的 gameSecrets；重新整理後由此還原
-  useEffect(() => {
-    if (!gameId || !playerId) {
-      return undefined;
-    }
-    return subscribeToOwnSelection(gameId, playerId, setOwnSelection);
-  }, [gameId, playerId]);
-
+  // 已確認的出牌由伺服器只推給本人；重新整理後由此還原
   useEffect(() => {
     if (ownSelection?.round === round && Array.isArray(ownSelection.cards)) {
       setSelectedCards(ownSelection.cards.map(getCardById).filter(Boolean));
@@ -312,7 +282,7 @@ const Game = () => {
       const cardIds = selectedCards.map(card => card.id);
       
       setActionError(null);
-      await selectCards(gameId, cardIds);
+      await connectionRef.current?.submit(cardIds);
     } catch (error) {
       console.error('確認卡牌選擇錯誤:', error);
       setActionError(`提交卡牌選擇失敗：${error.message}`);
@@ -327,7 +297,7 @@ const Game = () => {
     
     try {
       setActionError(null);
-      await executeRound(gameId);
+      await connectionRef.current?.execute();
     } catch (error) {
       console.error('執行回合錯誤:', error);
       setActionError(`執行回合失敗：${error.message}`);

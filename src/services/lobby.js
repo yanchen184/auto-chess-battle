@@ -2,10 +2,8 @@
  * 遊戲王大廳帳號：載入大廳 SDK（/sdk/yc-game-auth.js），並整理錯誤訊息。
  */
 
-/** 大廳 games.json 的遊戲 id，也是票證的 aud；與 functions/index.js 一致 */
+/** 大廳 games.json 的遊戲 id，也是票證的 aud；與 server/src/lobbyTicket.js 一致 */
 export const LOBBY_GAME_ID = 'auto-chess';
-/** 大廳帳號在 Firebase Auth 的 uid 前綴；與 functions/lobby/lobbyLogin.js 一致 */
-export const LOBBY_UID_PREFIX = 'lobby-';
 export const DEFAULT_LOBBY_ORIGIN = 'https://game.yanchen.app';
 
 export function lobbyOrigin(configured) {
@@ -13,17 +11,8 @@ export function lobbyOrigin(configured) {
   return origin || DEFAULT_LOBBY_ORIGIN;
 }
 
-export const isLobbyUid = (uid) => typeof uid === 'string' && uid.startsWith(LOBBY_UID_PREFIX);
-
-const errorCode = (error) => (typeof error?.code === 'string' ? error.code : undefined);
-
-/** lobbyLogin 拒絕時回傳伺服器的原因（例如「票證不是給這款遊戲的」），其餘錯誤給通用訊息 */
+/** 大廳 SDK 與對局伺服器的錯誤都帶 HTTP status，message 是中文原因；其餘錯誤給通用訊息 */
 export function describeLobbyError(error) {
-  const code = errorCode(error);
-  // Firebase Functions SDK 會在伺服器訊息後面加上「 [HTTP 狀態碼]」
-  if (code === 'functions/unauthenticated' && error instanceof Error) return error.message.replace(/ \[\d{3}\]$/, '');
-  if (code === 'functions/unavailable' || code === 'functions/internal') return '登入服務暫時無法使用，請稍後再試';
-  // 大廳 SDK 的錯誤帶 HTTP status，message 是大廳給的中文原因
   if (error instanceof Error && typeof error.status === 'number') return error.message;
   return '無法連到遊戲王大廳，請稍後再試';
 }

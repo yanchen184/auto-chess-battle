@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useGame } from '../contexts/GameContext';
-import { describeLobbyError, goToLobbyLogin, lobbySession } from '../services/lobby';
+import { describeLobbyError, goToLobbyLogin } from '../services/lobby';
 
 const Panel = styled.section`
   background-color: rgba(97, 218, 251, 0.08);
@@ -86,34 +86,12 @@ const Alert = styled.p`
 `;
 
 /**
- * 遊戲王大廳帳號：已登入大廳時一鍵進入；未登入時轉到大廳登入頁；連不上大廳時提示用訪客名稱進行
+ * 遊戲王大廳帳號：自走棋只用大廳帳號進行。顯示目前身分與登出；未登入時轉到大廳登入頁。
  */
 const LobbyAccountPanel = () => {
-  const { currentPlayer, signInWithLobby, signOutLobby } = useGame();
-  const [status, setStatus] = useState('checking'); // checking | signed-in | signed-out | unreachable
-  const [lobbyUser, setLobbyUser] = useState(null);
+  const { currentPlayer, authStatus, lobbyError, retryLobby, signOutLobby } = useGame();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const signedInWithLobby = Boolean(currentPlayer?.isLobby);
-
-  useEffect(() => {
-    if (signedInWithLobby) return undefined;
-    let active = true;
-    setStatus('checking');
-    lobbySession()
-      .then((user) => {
-        if (!active) return;
-        setLobbyUser(user);
-        setStatus(user ? 'signed-in' : 'signed-out');
-      })
-      .catch((err) => {
-        console.warn('無法取得大廳登入狀態', err);
-        if (active) setStatus('unreachable');
-      });
-    return () => {
-      active = false;
-    };
-  }, [signedInWithLobby]);
 
   const run = async (action) => {
     setBusy(true);
@@ -128,9 +106,9 @@ const LobbyAccountPanel = () => {
     }
   };
 
-  if (signedInWithLobby) {
+  if (currentPlayer) {
     return (
-      <Panel data-testid="lobby-account-panel" data-status="lobby-player">
+      <Panel data-testid="lobby-account-panel" data-status="signed-in">
         <Row>
           <Tag>大廳帳號</Tag>
           <Name data-testid="lobby-player-name">{currentPlayer.name}</Name>
@@ -144,21 +122,25 @@ const LobbyAccountPanel = () => {
   }
 
   return (
-    <Panel data-testid="lobby-account-panel" data-status={status}>
-      <Hint>遊戲王大廳帳號：用大廳暱稱對戰，身分跨裝置保留</Hint>
-      {status === 'checking' && <Hint role="status">正在確認大廳登入狀態…</Hint>}
-      {status === 'signed-in' && (
-        <PanelButton type="button" data-testid="lobby-enter-button" disabled={busy} onClick={() => run(signInWithLobby)}>
-          {busy ? '登入中…' : `以大廳帳號「${lobbyUser.name}」進入`}
-        </PanelButton>
+    <Panel data-testid="lobby-account-panel" data-status={authStatus}>
+      {authStatus === 'checking' && <Hint role="status">正在確認遊戲王大廳登入狀態…</Hint>}
+      {authStatus === 'signed-out' && (
+        <>
+          <Hint>自走棋使用遊戲王大廳帳號對戰，登入後回到這裡。</Hint>
+          <PanelButton type="button" data-testid="lobby-login-button" disabled={busy} onClick={() => run(goToLobbyLogin)}>
+            登入遊戲王大廳
+          </PanelButton>
+        </>
       )}
-      {status === 'signed-out' && (
-        <PanelButton type="button" data-testid="lobby-login-button" disabled={busy} onClick={() => run(goToLobbyLogin)}>
-          登入遊戲王大廳
-        </PanelButton>
-      )}
-      {status === 'unreachable' && (
-        <Hint data-testid="lobby-unreachable">暫時連不到遊戲王大廳，可以先輸入名稱以訪客身分進行。</Hint>
+      {(authStatus === 'unreachable' || authStatus === 'failed') && (
+        <>
+          <Alert role="alert" data-testid="lobby-error">
+            {authStatus === 'unreachable' ? '暫時連不到遊戲王大廳，請稍後再試' : lobbyError}
+          </Alert>
+          <PanelButton type="button" data-testid="lobby-retry-button" disabled={busy} onClick={() => run(retryLobby)}>
+            重試
+          </PanelButton>
+        </>
       )}
       {error && <Alert role="alert" data-testid="lobby-error">{error}</Alert>}
     </Panel>
