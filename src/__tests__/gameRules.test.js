@@ -9,7 +9,6 @@ import {
 import { calculateNewPosition } from '../services/roundEngine';
 import { boardWith, emptyBoard } from '../testSupport/gameFixtures';
 
-jest.mock('../firebase/config', () => ({ db: {}, realtimeDb: {} }));
 
 const CENTER = { x: 2, y: 2 };
 const hits = (cardId, playerNumber) =>

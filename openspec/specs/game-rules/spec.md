@@ -2,7 +2,7 @@
 
 ## Purpose
 
-角色、卡牌、回合結算與勝負。程式基準為 `96f279a` 加上本分支修正。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+角色、卡牌、回合結算與勝負。結算程式在 `src/services/roundEngine.js`，前端與 Worker（`server/src/game.js`）共用。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
 
 ## Requirements
 
@@ -32,7 +32,7 @@
 - **WHEN** 先手的移動終點是後手目前所在格
 - **THEN** 移動無效、不扣魔力，雙方不重疊
 
-規則來源：README 沒寫重疊；三份程式（`src/services/gameService.js` 的 `isValidMove`、舊程式 `src/firebase/gameService.js` 的 `executeMovementCard`「檢查目標位置是否已被佔用」、`src/utils/gameLogic.js` 的 `calculateMovement`）都拒絕移到有人的格子。原缺陷是結算時先手移動當下棋盤上還沒放後手。
+規則來源：README 沒寫重疊；三份程式（`src/services/gameService.js` 的 `isValidMove`、`7675500` 版的 `src/firebase/gameService.js` 的 `executeMovementCard`「檢查目標位置是否已被佔用」、`src/utils/gameLogic.js` 的 `calculateMovement`）都拒絕移到有人的格子。原缺陷是結算時先手移動當下棋盤上還沒放後手。
 
 #### Scenario: 冰霜新星（RULE-05）
 - **WHEN** 分別在中央與角落施放
@@ -64,7 +64,7 @@
 ### Requirement: 勝負
 一方生命歸零時，系統 SHALL 結束對局並記錄另一方獲勝；雙方同時歸零時對局結束為平手，`winner` 為 null。
 
-規則來源：README 只寫「當一方玩家生命值歸零時，遊戲結束，另一方獲勝」。平手取自舊程式 `src/firebase/gameService.js` `finishTurn`：存活人數 ≤ 1 時結束，`winner = alivePlayerIds[0] || null`。
+規則來源：README 只寫「當一方玩家生命值歸零時，遊戲結束，另一方獲勝」。平手取自`7675500` 版的 `src/firebase/gameService.js` `finishTurn`：存活人數 ≤ 1 時結束，`winner = alivePlayerIds[0] || null`。
 
 #### Scenario: 判定勝者（RULE-06）
 - **WHEN** 只有一方生命歸零
@@ -74,7 +74,7 @@
 - **WHEN** 攻擊使對手生命歸零
 - **THEN** 對局狀態為已結束，勝者為攻擊者
 
-#### Scenario: 同時歸零（RULE-10、ROUND-15、ONLINE-21，原 RULE-G5）
+#### Scenario: 同時歸零（RULE-10、ROUND-15，原 RULE-G5）
 - **WHEN** 同一回合雙方生命都歸零
 - **THEN** 對局結束、沒有勝者；Realtime Database 不寫 `winner`，Firestore `games` 與 `game_history` 的 `winner` 為 null；畫面顯示「平手！」；管理頁勝率不計入
 
@@ -102,7 +102,7 @@
 ### Requirement: 魔力回復
 每回合結算後，系統 SHALL 讓雙方魔力回復角色初始魔力的一半（無條件捨去），不超過初始魔力；終局回合也回復。
 
-規則來源：舊程式 `src/firebase/gameService.js` `finishTurn`（註解「回復一半的魔力」）。舊程式以 `player.character?.mana || 100` 當上限，但目前 `character` 欄位是角色 ID 字串，會一律退回 100；本實作改用角色資料的初始魔力（戰士 80 → 每回合 +40、法師 120 → +60、盜賊 100 → +50）。README 沒有寫魔力回復規則。
+規則來源：`7675500` 版的 `src/firebase/gameService.js` `finishTurn`（註解「回復一半的魔力」）。舊程式以 `player.character?.mana || 100` 當上限，但目前 `character` 欄位是角色 ID 字串，會一律退回 100；本實作改用角色資料的初始魔力（戰士 80 → 每回合 +40、法師 120 → +60、盜賊 100 → +50）。README 沒有寫魔力回復規則。
 
 #### Scenario: 回復一半且不超過上限（ROUND-10，原 ROUND-G6）
 - **WHEN** 戰士魔力 5、法師魔力 100 時結束回合
@@ -141,7 +141,7 @@
 
 #### Scenario: 尚未準備（原 ROUND-G3）
 - **WHEN** 有一方尚未確認就執行回合
-- **THEN** `executeRound` 拒絕（ONLINE-17）
+- **THEN** 伺服器拒絕（`server/test/game.test.js`「人數不足、只有一方確認都不能執行」）
 
 #### Scenario: 不改動輸入（ROUND-09）
 - **WHEN** 結算回合
@@ -162,9 +162,9 @@
 |---|---|---|
 | RULE-01～10 | `src/__tests__/gameRules.test.js` | 通過 |
 | ROUND-01～15 | `src/__tests__/roundResolution.test.js` | 通過 |
-| RULE-10（原 G5） | `gameRules.test.js`、`roundResolution.test.js` ROUND-15、`onlineMatch.emulator.test.js` ONLINE-21、`playerFlow.test.js` FLOW-13 | 通過 |
-| 原 ROUND-G3 | `src/__tests__/onlineMatch.emulator.test.js` ONLINE-17 | 通過 |
-| 自然對局到終局（朝向、魔力回復） | ONLINE-10、ONLINE-20；瀏覽器 `openspec/evidence/natural-match/` | 通過 |
+| RULE-10（原 G5） | `gameRules.test.js`、`roundResolution.test.js` ROUND-15、`server/test/game.test.js`「雙方同時歸零為平手」、`playerFlow.test.js` FLOW-13 | 通過 |
+| 原 ROUND-G3 | `server/test/game.test.js` | 通過 |
+| 自然對局到終局（朝向、魔力回復） | `server/test/game.test.js`「打完一場」；瀏覽器 `tests/lobby/roundtrip.ui.mjs` | 通過 |
 | RULE-G1、G4 | `src/__tests__/gameRules.test.js` | 缺口已重現（規則未知，未改） |
 
 - 讀碼得出、未實測：移動 2 格時只檢查終點。

@@ -2,45 +2,44 @@
 
 ## Purpose
 
-能否安裝、建置與部署。程式基準為 `96f279a` 加上本分支修正。本檔描述目前行為；名稱以「缺口」開頭的需求是已知錯誤，不是目標，修正時應改寫。
+能否安裝、建置與部署。依 `package.json`、`server/wrangler.toml`、`.github/workflows/ci.yml`、`.github/workflows/deploy.yml`。本檔描述目前行為。
 
 ## Requirements
 
-### Requirement: 部署條件
-`deploy.yml` SHALL 在 push 到 main 時安裝、建置並發佈到 `gh-pages`。
+### Requirement: 部署目標
+遊戲 SHALL 部署為 Cloudflare Worker `auto-chess`，綁定自訂網域 `autochess.yanchen.app`：`build/` 由 assets 提供，`/api/*` 由 Worker 處理。`npm run deploy` SHALL 先建置前端，再在 `server/` 執行 `npx wrangler@4.171.1 deploy`。
+
+#### Scenario: 設定檔檢查
+- **WHEN** 讀 `server/wrangler.toml`
+- **THEN** route 為 `autochess.yanchen.app`（custom_domain），assets 目錄為 `../build`，`run_worker_first` 為 `/api/*`，`LOBBY_ORIGIN` 為 `https://game.yanchen.app`
+
+### Requirement: CI 與自動部署
+`ci.yml` SHALL 在 pull request 與推送 main 時執行 `npm ci`、前端單元測試、`npm run test:server` 與建置。`deploy.yml` SHALL 在推送 main 時重跑測試與建置；repo 設有 `CLOUDFLARE_API_TOKEN` 時以 wrangler 部署，沒有時只發出警告、不部署。
 
 #### Scenario: 推送功能分支（設定檔檢查）
 - **WHEN** 只推送 main 以外的分支
 - **THEN** 不觸發部署
 
 ### Requirement: 全新安裝與建置
-repo SHALL 提交與 `package.json` 同步的完整鎖檔，並固定 TypeScript 4.9.5，讓乾淨副本可以安裝並建置。
+repo SHALL 提交與 `package.json` 同步的完整鎖檔，讓乾淨副本可以安裝並建置。
 
 #### Scenario: npm ci 後建置（指令檢查）
-- **WHEN** 在只含 git 追蹤檔案的乾淨副本執行 `npm ci`，再執行 `CI=true PUBLIC_URL=. npm run build`
+- **WHEN** 在乾淨副本執行 `npm ci`，再執行 `CI=true npm run build`
 - **THEN** 兩者都成功
 
-### Requirement: 本機模擬器開發
-設定 `REACT_APP_FIREBASE_EMULATOR=true` 時，app SHALL 連 `firebase.emulators.json` 的本機模擬器（專案 `demo-auto-chess`），不連正式 Firebase。
+### Requirement: 本機開發
+`npm run test:lobby` SHALL 以 wrangler dev 起本機大廳（`localhost:8897`）與遊戲 Worker（`localhost:5299`），狀態存在 `node_modules/.cache/lobby-ui/`，不連正式服務。
 
-#### Scenario: 連模擬器啟動（瀏覽器檢查）
-- **WHEN** 啟動模擬器後以 `REACT_APP_FIREBASE_EMULATOR=true npm start` 開啟 app 並建立對局
-- **THEN** 對局寫入模擬器
-
-### Requirement: 缺口：線上網址無法使用
-目前 README 的線上網址 SHALL 回傳 404。
-
-#### Scenario: 開啟線上網址（HTTP 檢查）
-- **WHEN** 2026-12-05 開啟 `https://yanchen184.github.io/auto-chess-battle/`
-- **THEN** 回傳 404
+#### Scenario: 本機端到端（roundtrip.ui.mjs）
+- **WHEN** 設定 `LOBBY_WORKER_DIR` 指向大廳 repo 後執行 `npm run test:lobby`
+- **THEN** 兩個帳號從大廳登入打完一場並登出
 
 ## Evidence and limits
 
 | 條件 | 證據 | 狀態 |
 |---|---|---|
-| 部署條件 | `.github/workflows/deploy.yml` | 只讀設定，未觸發 |
-| 安裝與建置 | 乾淨副本 `npm ci` 與 `npm run build`，Node 24 | 通過 |
-| 本機模擬器開發 | dev server 連模擬器，兩個 Chromium 頁面對局 | 通過 |
-| 線上網址 | HTTP 狀態碼 | 缺口已重現 |
+| CI 步驟 | `.github/workflows/ci.yml` | 由 PR 的 CI 執行 |
+| 部署 | `npm run deploy` 對 `autochess.yanchen.app` | 見 `docs/lobby-sso.md` |
+| 本機端到端 | `npm run test:lobby` | 通過 |
 
-- 部署流程使用 Node 16，未用該版本測試。
+- 2026-12-08 `gh secret list` 沒有 `CLOUDFLARE_API_TOKEN`，推送 main 時 `deploy.yml` 只建置；正式部署在本機執行 `npm run deploy`。

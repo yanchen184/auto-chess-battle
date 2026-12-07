@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGame } from '../contexts/GameContext';
@@ -109,12 +109,6 @@ const Divider = styled.div`
   }
 `;
 
-const ErrorMessage = styled.p`
-  color: #ff6b6b;
-  margin-top: 10px;
-  text-align: center;
-`;
-
 const FeatureList = styled.div`
   display: flex;
   justify-content: space-around;
@@ -146,102 +140,32 @@ const FeatureDescription = styled.p`
 
 const Home = () => {
   const navigate = useNavigate();
-  const { currentPlayer, updatePlayerName, error: authError } = useGame();
-  const [playerName, setPlayerName] = useState('');
+  const { currentPlayer } = useGame();
   const [gameId, setGameId] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const isLobbyPlayer = Boolean(currentPlayer?.isLobby);
+  const signedIn = Boolean(currentPlayer);
 
-  // 從上下文加載玩家名稱（如果有）；大廳帳號登出後清空
-  useEffect(() => {
-    setPlayerName(currentPlayer?.name ?? '');
-  }, [currentPlayer?.name]);
-  
-  // 處理創建新遊戲
-  const handleCreateGame = async () => {
-    if (!playerName.trim()) {
-      setError('請輸入玩家名稱');
-      return;
-    }
-    
-    setLoading(true);
-    setError('');
-    
-    try {
-      // 更新玩家名稱
-      updatePlayerName(playerName);
-      
-      // 導航到角色選擇頁面
-      navigate('/select');
-    } catch (error) {
-      console.error('創建遊戲錯誤:', error);
-      setError('創建遊戲失敗，請重試');
-    } finally {
-      setLoading(false);
-    }
+  const handleCreateGame = () => navigate('/select');
+
+  const handleJoinGame = () => {
+    if (gameId.trim()) navigate('/select', { state: { gameId: gameId.trim() } });
   };
-  
-  // 處理加入現有遊戲
-  const handleJoinGame = async () => {
-    if (!playerName.trim()) {
-      setError('請輸入玩家名稱');
-      return;
-    }
-    
-    if (!gameId.trim()) {
-      setError('請輸入遊戲ID');
-      return;
-    }
-    
-    setLoading(true);
-    setError('');
-    
-    try {
-      // 更新玩家名稱
-      updatePlayerName(playerName);
-      
-      // 導航到角色選擇頁面，並傳遞遊戲ID
-      navigate('/select', { state: { gameId } });
-    } catch (error) {
-      console.error('加入遊戲錯誤:', error);
-      setError('加入遊戲失敗，請檢查遊戲ID並重試');
-    } finally {
-      setLoading(false);
-    }
-  };
-  
+
   return (
     <HomeContainer>
       <Title>自走棋對戰</Title>
       <Subtitle>策略、技巧與運氣的完美結合</Subtitle>
-      
+
       <FormContainer>
         <FormTitle>開始遊戲</FormTitle>
 
         <LobbyAccountPanel />
 
-        <InputGroup>
-          <Label htmlFor="playerName">玩家名稱{isLobbyPlayer && '（使用大廳暱稱）'}</Label>
-          <Input
-            id="playerName"
-            type="text"
-            placeholder="輸入您的名稱"
-            value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
-            disabled={loading || isLobbyPlayer}
-          />
-        </InputGroup>
-        
-        <Button 
-          onClick={handleCreateGame} 
-          disabled={loading || !playerName.trim()}
-        >
-          {loading ? '處理中...' : '創建新遊戲'}
+        <Button onClick={handleCreateGame} disabled={!signedIn}>
+          創建新遊戲
         </Button>
-        
+
         <Divider><span>或者</span></Divider>
-        
+
         <InputGroup>
           <Label htmlFor="gameId">遊戲ID</Label>
           <Input
@@ -250,21 +174,15 @@ const Home = () => {
             placeholder="輸入遊戲ID以加入遊戲"
             value={gameId}
             onChange={(e) => setGameId(e.target.value)}
-            disabled={loading}
+            disabled={!signedIn}
           />
         </InputGroup>
-        
-        <Button 
-          onClick={handleJoinGame} 
-          disabled={loading || !playerName.trim() || !gameId.trim()}
-        >
-          {loading ? '處理中...' : '加入遊戲'}
+
+        <Button onClick={handleJoinGame} disabled={!signedIn || !gameId.trim()}>
+          加入遊戲
         </Button>
-        
-        {authError && <ErrorMessage role="alert">{authError}</ErrorMessage>}
-        {error && <ErrorMessage>{error}</ErrorMessage>}
       </FormContainer>
-      
+
       <FeatureList>
         <FeatureItem>
           <FeatureTitle>多樣角色</FeatureTitle>

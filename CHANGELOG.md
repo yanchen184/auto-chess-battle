@@ -2,6 +2,13 @@
 
 所有對此項目的顯著更改都將記錄在此文件中。
 
+## [未發佈] - 2026-12-08
+
+### 變更
+- 對局伺服器與登入改用 Cloudflare Worker（`server/`），部署到 `autochess.yanchen.app`；對局狀態存在 Durable Object `GameRoom`，對局目錄與用過的票證存在 `Directory`
+- 身分改為直接驗遊戲王大廳票證（ES256 + JWKS、`aud=auto-chess`、`jti` 只能用一次），遊戲內只保留大廳登入
+- 移除 Firebase（Auth、Firestore、Realtime Database、Cloud Functions）與 GitHub Pages 部署
+
 ## [0.2.3] - 2025-04-08
 
 ### 修復

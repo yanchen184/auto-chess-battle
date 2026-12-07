@@ -1,4 +1,4 @@
-import { getAllCharacters } from '../models/characters';
+import { getAllCharacters } from '../models/characters.js';
 
 /**
  * 依已結束對局的 Firestore 文件統計每個角色的勝敗。

@@ -1,0 +1,29 @@
+name = "auto-chess"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "autochess.yanchen.app", custom_domain = true }]
+
+[assets]
+directory = "../build"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+LOBBY_ORIGIN = "https://game.yanchen.app"
+ALLOWED_ORIGINS = "https://autochess.yanchen.app"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "GameRoom"
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom", "Directory"]
+
+[observability]
+enabled = true

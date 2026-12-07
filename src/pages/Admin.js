@@ -2,10 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styled from 'styled-components';
 import { useGame } from '../contexts/GameContext';
-import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../firebase/config';
 import { getCharacterById } from '../models/characters';
-import { computeCharacterStats } from '../services/characterStats';
+import { getCharacterStats, getMyGames } from '../services/gameService';
 
 // Styled Components
 const AdminContainer = styled.div`
@@ -168,24 +166,7 @@ const Admin = () => {
       try {
         setLoading(true);
         
-        // 創建查詢條件
-        const q = query(
-          collection(db, 'games'),
-          where('creatorId', '==', currentPlayer.id),
-          orderBy('createdAt', 'desc'),
-          limit(20)
-        );
-        
-        // 執行查詢
-        const querySnapshot = await getDocs(q);
-        
-        const gamesList = [];
-        querySnapshot.forEach((doc) => {
-          gamesList.push({
-            id: doc.id,
-            ...doc.data()
-          });
-        });
+        const gamesList = await getMyGames();
         
         setGames(gamesList);
         setLoading(false);
@@ -199,14 +180,13 @@ const Admin = () => {
     fetchGames();
   }, [currentPlayer]);
 
-  // 角色勝敗取自所有已結束對局
+  // 角色勝敗由對局伺服器依所有已結束對局統計
   useEffect(() => {
     if (!currentPlayer) return;
 
     const fetchCharacterStats = async () => {
       try {
-        const snapshot = await getDocs(query(collection(db, 'games'), where('status', '==', 'finished')));
-        setCharacterStats(computeCharacterStats(snapshot.docs.map((doc) => doc.data())));
+        setCharacterStats(await getCharacterStats());
       } catch (statsLoadError) {
         console.error('獲取角色統計錯誤:', statsLoadError);
         setStatsError('載入角色統計失敗');
@@ -232,8 +212,7 @@ const Admin = () => {
       return 'N/A';
     }
     
-    const date = new Date(timestamp.seconds * 1000);
-    return date.toLocaleString();
+    return new Date(timestamp).toLocaleString();
   };
   
   // 獲取角色信息

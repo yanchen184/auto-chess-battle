@@ -1,9 +1,6 @@
-import { doc, collection, getDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
-import { ref, onValue } from 'firebase/database';
-import { httpsCallable } from 'firebase/functions';
-import { db, realtimeDb, functions } from '../firebase/config';
 import { getCardById } from '../models/cards';
 import { getCharacterById } from '../models/characters';
+import { lobbyTicket } from './lobby';
 
 export {
   calculateAttackEffect,
@@ -12,54 +9,139 @@ export {
   validateSelection
 } from './roundEngine';
 
-// 建立、加入、選牌與結算都由 functions/index.js 執行；規則禁止客戶端直接寫入對局
-const GAMES_COLLECTION = 'games';
-const GAME_MOVES_COLLECTION = 'game_moves';
+/**
+ * 對局伺服器在 server/（Cloudflare Worker）。建立、加入、選牌與結算都由伺服器執行；
+ * 每個請求帶一張新的大廳票證，玩家身分與名稱取自票證。
+ */
+export const GAME_API = String(process.env.REACT_APP_GAME_API ?? '').trim().replace(/\/+$/, '');
 
-const call = async (name, data) => (await httpsCallable(functions, name)(data)).data;
+export class GameApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = 'GameApiError';
+    this.status = status;
+  }
+}
 
-// 用大廳票證換 Firebase 自訂登入 token：回傳 { token, uid, name }
-export const exchangeLobbyTicket = (ticket) => call('lobbyLogin', { ticket });
+async function call(path, { method = 'GET', body } = {}) {
+  const headers = { authorization: `Bearer ${await lobbyTicket()}` };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const response = await fetch(`${GAME_API}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new GameApiError(response.status, data.error ?? `伺服器回應 ${response.status}`);
+  return data;
+}
 
-// 玩家身分取自登入的 auth uid，不由參數決定
-export const createGame = ({ creatorName, creatorCharacter }) =>
-  call('createGame', { name: creatorName, character: creatorCharacter });
+export const createGame = ({ creatorCharacter }) => call('/api/games', { method: 'POST', body: { character: creatorCharacter } });
 
 // 同一位對手重複加入時視為重新連線
-export const joinGame = (gameId, { playerName, playerCharacter }) =>
-  call('joinGame', { gameId, name: playerName, character: playerCharacter });
+export const joinGame = (gameId, { playerCharacter }) =>
+  call(`/api/games/${encodeURIComponent(gameId)}/join`, { method: 'POST', body: { character: playerCharacter } });
 
-// 出牌只存在本人能讀的 gameSecrets/{gameId}/{uid}；對局節點只顯示 isReady
-export const selectCards = (gameId, cardIds) => call('submitCards', { gameId, cardIds });
+export const getMyGames = async () => (await call('/api/me/games')).games;
 
-export const executeRound = (gameId) => call('executeRound', { gameId });
+export const getCharacterStats = async () => (await call('/api/stats')).stats;
 
-export const getGame = async (gameId) => {
-  const gameSnapshot = await getDoc(doc(db, GAMES_COLLECTION, gameId));
-  if (!gameSnapshot.exists()) {
-    throw new Error('遊戲不存在');
+export function socketUrl(gameId, base = GAME_API, location = window.location) {
+  const url = new URL(`${base}/api/games/${encodeURIComponent(gameId)}/socket`, location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
+}
+
+const RECONNECT_DELAYS_MS = [500, 1000, 2000, 5000];
+
+/**
+ * 連上一局對局。onState({ game, ownSelection }) 收到伺服器推送的畫面；onError(error) 收到驗票失敗或連線錯誤。
+ * 回傳 { submit(cardIds), execute(), close() }；submit 與 execute 回傳 Promise，伺服器拒絕時以 GameApiError reject。
+ * 連線中斷會用新票證重連；驗票失敗不重連。
+ */
+export function connectGame(gameId, { onState, onError, createSocket = (url) => new WebSocket(url) }) {
+  const pending = new Map();
+  let socket = null;
+  let closed = false;
+  let attempt = 0;
+  let nextRequestId = 0;
+  let reconnectTimer = null;
+
+  const rejectPending = (error) => {
+    pending.forEach(({ reject }) => reject(error));
+    pending.clear();
+  };
+
+  const scheduleReconnect = () => {
+    if (closed) return;
+    const delay = RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)];
+    attempt += 1;
+    reconnectTimer = setTimeout(open, delay);
+  };
+
+  function handle(message) {
+    if (message.type === 'welcome') attempt = 0;
+    else if (message.type === 'state') onState({ game: message.game, ownSelection: message.ownSelection ?? null });
+    else if (message.type === 'result') {
+      const request = pending.get(message.requestId);
+      if (!request) return;
+      pending.delete(message.requestId);
+      if (message.ok) request.resolve(message.result);
+      else request.reject(new GameApiError(message.status, message.message));
+    } else if (message.type === 'auth-failed') {
+      closed = true;
+      onError(new GameApiError(message.status, message.message));
+    } else if (message.type === 'error') onError(new GameApiError(400, message.message));
   }
-  return { id: gameId, ...gameSnapshot.data() };
-};
 
-export const subscribeToGame = (gameId, callback) =>
-  onValue(ref(realtimeDb, `games/${gameId}`), (snapshot) => {
-    const gameData = snapshot.val();
-    if (gameData) {
-      callback(gameData);
+  async function open() {
+    let ticket;
+    try {
+      ticket = await lobbyTicket();
+    } catch (error) {
+      onError(error);
+      scheduleReconnect();
+      return;
     }
-  });
+    if (closed) return;
+    const ws = createSocket(socketUrl(gameId));
+    socket = ws;
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
+    ws.onmessage = (event) => {
+      try {
+        handle(JSON.parse(event.data));
+      } catch (error) {
+        onError(error);
+      }
+    };
+    ws.onclose = () => {
+      if (socket !== ws) return;
+      socket = null;
+      rejectPending(new GameApiError(503, '與對局伺服器的連線中斷，請再試一次'));
+      scheduleReconnect();
+    };
+  }
 
-// 本人這回合已確認的出牌；沒有時回傳 null
-export const subscribeToOwnSelection = (gameId, uid, callback) =>
-  onValue(ref(realtimeDb, `gameSecrets/${gameId}/${uid}`), (snapshot) => callback(snapshot.val()));
+  function send(body) {
+    if (!socket || socket.readyState !== 1) return Promise.reject(new GameApiError(503, '尚未連上對局伺服器，請稍候再試'));
+    nextRequestId += 1;
+    const requestId = String(nextRequestId);
+    return new Promise((resolve, reject) => {
+      pending.set(requestId, { resolve, reject });
+      socket.send(JSON.stringify({ ...body, requestId }));
+    });
+  }
 
-export const subscribeToGameDoc = (gameId, callback) =>
-  onSnapshot(doc(db, GAMES_COLLECTION, gameId), (snapshot) => {
-    if (snapshot.exists()) {
-      callback({ id: snapshot.id, ...snapshot.data() });
+  open();
+
+  return {
+    submit: (cardIds) => send({ type: 'submit', cardIds }),
+    execute: () => send({ type: 'execute' }),
+    close() {
+      closed = true;
+      clearTimeout(reconnectTimer);
+      rejectPending(new GameApiError(499, '已離開對局'));
+      socket?.close(1000, 'leave');
+      socket = null;
     }
-  });
+  };
+}
 
 export const drawCardsForPlayer = (playerCharacterId, count = 10) => {
   const character = getCharacterById(playerCharacterId);
@@ -71,18 +153,4 @@ export const drawCardsForPlayer = (playerCharacterId, count = 10) => {
     .slice(0, Math.min(count, character.cardPool.length))
     .map((cardId) => getCardById(cardId))
     .filter(Boolean);
-};
-
-// 尚未實作：建立查詢後回傳空陣列
-export const getPlayerGames = async (playerId, status = 'all', limitCount = 10) => {
-  const filters = [where('players', 'array-contains', playerId)];
-  if (status !== 'all') filters.push(where('status', '==', status));
-  query(collection(db, GAMES_COLLECTION), ...filters, orderBy('updatedAt', 'desc'), limit(limitCount));
-  return [];
-};
-
-// 尚未實作：建立查詢後回傳空陣列
-export const getGameHistory = async (gameId) => {
-  query(collection(db, GAME_MOVES_COLLECTION), where('gameId', '==', gameId), orderBy('roundNumber', 'asc'));
-  return [];
 };

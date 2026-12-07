@@ -2,7 +2,7 @@
  * 測試用大廳：照 game-lobby 的 API 合約（/api/session、/api/auth/*、/api/ticket、/.well-known/jwks.json）
  * 簽發 ES256 票證，登入頁與 SDK 直接用 game-lobby 的 public/ 檔案。只給本機實測用，不是正式大廳。
  *
- *   node tests/lobby/fakeLobby.mjs --public <game-lobby>/public --db <sqlite 檔> [--port 8797] [--reset]
+ *   node tests/lobby/fakeLobby.mjs --public <game-lobby>/public --db <sqlite 檔> [--port 8897] [--reset]
  */
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, scryptSync, sign, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -13,10 +13,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
-  options: { public: { type: 'string' }, db: { type: 'string' }, port: { type: 'string', default: '8797' }, reset: { type: 'boolean', default: false } },
+  options: { public: { type: 'string' }, db: { type: 'string' }, port: { type: 'string', default: '8897' }, reset: { type: 'boolean', default: false } },
 });
 if (!args.public || !args.db) {
-  console.error('用法：node tests/lobby/fakeLobby.mjs --public <game-lobby/public> --db <sqlite 檔> [--port 8797]');
+  console.error('用法：node tests/lobby/fakeLobby.mjs --public <game-lobby/public> --db <sqlite 檔> [--port 8897]');
   process.exit(2);
 }
 
@@ -148,10 +148,14 @@ async function api(req, res, url) {
     case 'GET /api/ticket': {
       const aud = url.searchParams.get('aud');
       if (!GAME_IDS.has(aud)) return send(res, 400, { error: '未知的遊戲。' }, headers);
+      // 與 game-lobby src/cors.js mayIssueTicket 相同：有 Origin 時須為大廳本身或本機；沒有 Origin 時只接受同源瀏覽器請求
+      const origin = req.headers.origin;
+      const allowed = origin ? origin === ORIGIN || isLocal(origin) : req.headers['sec-fetch-site'] === 'same-origin';
+      if (!allowed) return send(res, 403, { error: '不允許的來源。' }, headers);
       const user = userFor(token);
       if (!user) return send(res, 401, { error: '請先登入。' }, headers);
       const now = Math.floor(Date.now() / 1000);
-      const ticket = signTicket({ iss: ORIGIN, sub: user.id, aud, name: user.name, email: user.email, iat: now, exp: now + TICKET_TTL_SECONDS });
+      const ticket = signTicket({ iss: ORIGIN, sub: user.id, aud, jti: randomUUID(), name: user.name, email: user.email, iat: now, exp: now + TICKET_TTL_SECONDS });
       return send(res, 200, { ticket, expiresIn: TICKET_TTL_SECONDS }, headers);
     }
     default:

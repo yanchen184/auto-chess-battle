@@ -119,31 +119,28 @@ const ErrorMessage = styled.p`
   margin-top: 10px;
 `;
 
+const PlayingAs = styled.p`
+  margin: 0;
+  color: #b3e0ff;
+`;
+
 const CharacterSelect = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { 
     currentPlayer, 
     selectCharacter, 
-    selectedCharacter,
-    setCurrentGame
+    selectedCharacter
   } = useGame();
   
   const [characters, setCharacters] = useState([]);
   const [gameId, setGameId] = useState(location.state?.gameId ?? '');
-  const [playerName, setPlayerName] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
-  // 載入角色資料
   useEffect(() => {
     setCharacters(getAllCharacters());
-    
-    // 從 localStorage 獲取玩家名稱
-    if (currentPlayer?.name) {
-      setPlayerName(currentPlayer.name);
-    }
-  }, [currentPlayer]);
+  }, []);
   
   // 選擇角色
   const handleSelectCharacter = (character) => {
@@ -157,31 +154,15 @@ const CharacterSelect = () => {
       return;
     }
     
-    if (!playerName.trim()) {
-      setError('請輸入玩家名稱');
-      return;
-    }
-    
-    if (!currentPlayer) {
-      setError('用戶身份驗證失敗，請重新整理頁面');
-      return;
-    }
-    
     try {
       setIsLoading(true);
       setError('');
       
-      const game = await createGame({
-        creatorId: currentPlayer.id,
-        creatorName: playerName,
-        creatorCharacter: selectedCharacter.id
-      });
-      
-      setCurrentGame(game);
-      navigate(`/game/${game.id}`);
+      const { gameId: createdId } = await createGame({ creatorCharacter: selectedCharacter.id });
+      navigate(`/game/${createdId}`);
     } catch (error) {
       console.error('創建遊戲錯誤:', error);
-      setError('創建遊戲失敗，請重試');
+      setError(typeof error?.status === 'number' ? `創建遊戲失敗：${error.message}` : '創建遊戲失敗，請重試');
     } finally {
       setIsLoading(false);
     }
@@ -194,18 +175,8 @@ const CharacterSelect = () => {
       return;
     }
     
-    if (!playerName.trim()) {
-      setError('請輸入玩家名稱');
-      return;
-    }
-    
     if (!gameId.trim()) {
       setError('請輸入遊戲ID');
-      return;
-    }
-    
-    if (!currentPlayer) {
-      setError('用戶身份驗證失敗，請重新整理頁面');
       return;
     }
     
@@ -213,17 +184,11 @@ const CharacterSelect = () => {
       setIsLoading(true);
       setError('');
       
-      const game = await joinGame(gameId, {
-        playerId: currentPlayer.id,
-        playerName: playerName,
-        playerCharacter: selectedCharacter.id
-      });
-      
-      setCurrentGame(game);
-      navigate(`/game/${game.id}`);
+      const { gameId: joinedId } = await joinGame(gameId.trim(), { playerCharacter: selectedCharacter.id });
+      navigate(`/game/${joinedId}`);
     } catch (error) {
       console.error('加入遊戲錯誤:', error);
-      setError('加入遊戲失敗，請檢查遊戲ID是否正確');
+      setError(typeof error?.status === 'number' ? `加入遊戲失敗：${error.message}` : '加入遊戲失敗，請檢查遊戲ID是否正確');
     } finally {
       setIsLoading(false);
     }
@@ -260,16 +225,11 @@ const CharacterSelect = () => {
       </CharacterGrid>
       
       <GameOptions>
-        <Input
-          type="text"
-          placeholder="輸入你的名稱"
-          value={playerName}
-          onChange={(e) => setPlayerName(e.target.value)}
-        />
-        
+        <PlayingAs data-testid="playing-as">以大廳帳號「{currentPlayer.name}」出戰</PlayingAs>
+
         <Button 
           onClick={handleCreateGame}
-          disabled={isLoading || !selectedCharacter || !playerName || !currentPlayer}
+          disabled={isLoading || !selectedCharacter}
           theme={selectedCharacter?.color}
         >
           {isLoading ? '處理中...' : '創建新遊戲'}
@@ -284,7 +244,7 @@ const CharacterSelect = () => {
         
         <Button 
           onClick={handleJoinGame}
-          disabled={isLoading || !selectedCharacter || !playerName || !gameId || !currentPlayer}
+          disabled={isLoading || !selectedCharacter || !gameId.trim()}
           theme={selectedCharacter?.color}
         >
           {isLoading ? '處理中...' : '加入遊戲'}

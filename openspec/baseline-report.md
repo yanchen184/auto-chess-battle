@@ -1,5 +1,9 @@
 # 自走棋現況基線
 
+## 2026-12-08 改用 Cloudflare Worker
+
+**對局伺服器與登入改寫成 `server/` 的 Cloudflare Worker（Durable Object `GameRoom`、`Directory`），身分直接驗大廳票證；Firebase 與 GitHub Pages 的程式、規則、設定全部移除。以下 2026-12-06 以前的段落描述的是 Firebase 版，現況以 `openspec/specs/` 為準。**
+
 ## 2026-12-06 部署準備與 PR 檢查
 
 **新增 `ci.yml` 讓 PR 有檢查並已全綠；`deploy.yml` 改 Node 22、`npm ci`、建置前先測試；functions 加 `maxInstances: 10`。未部署、未動正式資料。**
