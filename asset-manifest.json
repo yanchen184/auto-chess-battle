@@ -1,13 +1,13 @@
 {
   "files": {
     "main.css": "/auto-chess-battle/static/css/main.7f0f02c1.css",
-    "main.js": "/auto-chess-battle/static/js/main.eaabfc7f.js",
+    "main.js": "/auto-chess-battle/static/js/main.2e68edbb.js",
     "index.html": "/auto-chess-battle/index.html",
     "main.7f0f02c1.css.map": "/auto-chess-battle/static/css/main.7f0f02c1.css.map",
-    "main.eaabfc7f.js.map": "/auto-chess-battle/static/js/main.eaabfc7f.js.map"
+    "main.2e68edbb.js.map": "/auto-chess-battle/static/js/main.2e68edbb.js.map"
   },
   "entrypoints": [
     "static/css/main.7f0f02c1.css",
-    "static/js/main.eaabfc7f.js"
+    "static/js/main.2e68edbb.js"
   ]
 }
