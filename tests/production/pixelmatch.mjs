@@ -1,11 +1,11 @@
 /**
  * 正式環境 pixel-match 取景：兩位玩家從 game.yanchen.app 大廳登入進自走棋，打完 5 回合。
- * 第 3 回合玩家 A（戰士）確認出牌後，截 A 的 1440×900 與縮成 390×844 的對局畫面；結算時截 A（1440）與 B（390 手機）。
+ * 進入自走棋大廳時截 A（1440）與 B（390 手機）的大廳畫面；第 3 回合玩家 A（戰士）確認出牌後，截 A 的 1440×900 與縮成 390×844 的對局畫面；結算時截 A（1440）與 B（390 手機）。
  * 帳號暱稱與信箱在截圖前一律模糊，截圖前檢查畫面上沒有未模糊的帳號文字。
  *
  *   node tests/production/pixelmatch.mjs --accounts <帳號 JSON> --out <輸出目錄>
  *
- * 輸出：game-1440.png、game-390.png、result-1440.png、result-390.png 與 measure.json（各區塊 boundingBox、字級、水平溢出）。
+ * 輸出：lobby-1440.png、lobby-390.png、game-1440.png、game-390.png、result-1440.png、result-390.png 與 measure.json（各區塊 boundingBox、字級、水平溢出）。
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -24,7 +24,7 @@ const accounts = JSON.parse(readFileSync(args.accounts, 'utf8'));
 const SECRETS = [accounts.a.name, accounts.a.email, accounts.b.name, accounts.b.email].filter(Boolean);
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
-const BLOCKS = ['pm-topbar', 'pm-round', 'pm-hud-self', 'pm-hud-foe', 'pm-board', 'pm-cards', 'pm-confirm', 'pm-log', 'pm-status', 'pm-result', 'pm-result-avatar', 'pm-play-again', 'pm-back-home'];
+const BLOCKS = ['pm-topbar', 'pm-round', 'pm-hud-self', 'pm-hud-foe', 'pm-board', 'pm-cards', 'pm-confirm', 'pm-log', 'pm-status', 'pm-result', 'pm-result-avatar', 'pm-play-again', 'pm-back-home', 'pm-lobby-title', 'pm-lobby-subtitle', 'pm-lobby-form', 'pm-lobby-account', 'pm-lobby-create', 'pm-lobby-divider', 'pm-lobby-input', 'pm-lobby-join', 'pm-lobby-features', 'pm-lobby-version'];
 
 /** 與 tests/production/video.mjs 相同的 5 回合劇本，戰士獲勝 */
 const ROUNDS = [
@@ -126,6 +126,7 @@ async function playCards(page, names) {
 async function run(browser) {
   const ctxA = await newPlayer(browser, false);
   const a = await loginAndEnter(ctxA, accounts.a);
+  await capture(a, 'lobby-1440');
   await a.getByRole('button', { name: '創建新遊戲' }).click();
   await a.getByText('戰士', { exact: true }).first().click();
   await a.getByRole('button', { name: '創建新遊戲' }).click();
@@ -134,6 +135,7 @@ async function run(browser) {
 
   const ctxB = await newPlayer(browser, true);
   const b = await loginAndEnter(ctxB, accounts.b);
+  await capture(b, 'lobby-390');
   await b.locator('#gameId').fill(gameId);
   await b.getByRole('button', { name: '加入遊戲' }).click();
   await b.getByText('法師', { exact: true }).first().click();
