@@ -197,7 +197,7 @@ const Badge = styled.span`
 const Confirm = styled.button`
   width: 100%;
   margin-top: auto;
-  min-height: 60px;
+  min-height: 66px;
   border: 1px solid ${({ disabled }) => (disabled ? '#4a5468' : '#228be6')};
   border-radius: 10px;
   background: ${({ disabled }) => (disabled ? '#2a3242' : '#228be6')};
@@ -213,6 +213,11 @@ const Confirm = styled.button`
   &:focus-visible {
     outline: 2px solid #a5d8ff;
     outline-offset: 2px;
+  }
+
+  @media (max-width: 900px) {
+    min-height: 50px;
+    font-size: 1.25rem;
   }
 `;
 

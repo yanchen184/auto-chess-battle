@@ -38,7 +38,7 @@ const Body = styled.div`
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 14px;
-  padding: 12px 16px;
+  padding: 19px 16px;
 
   @media ${MOBILE} {
     column-gap: 8px;
