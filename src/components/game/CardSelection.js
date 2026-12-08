@@ -155,9 +155,9 @@ const Meta = styled.span`
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 6px;
   align-items: center;
-  font-size: 1rem;
+  font-size: 0.875rem;
 
   @media (max-width: 900px) {
     gap: 4px;
@@ -166,7 +166,7 @@ const Meta = styled.span`
 `;
 
 const Pill = styled.span`
-  padding: 2px 10px;
+  padding: 2px 8px;
   border-radius: 6px;
   background: ${({ bg }) => bg};
   color: ${({ fg }) => fg};

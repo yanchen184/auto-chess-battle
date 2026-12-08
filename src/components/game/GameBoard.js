@@ -7,7 +7,7 @@ import { getCharacterById } from '../../models/characters';
 const CELL = 'var(--cell)';
 
 const Grid = styled.div`
-  --cell: 86px;
+  --cell: 92px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(${BOARD_SIZE}, ${CELL});

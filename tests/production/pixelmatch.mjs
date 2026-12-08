@@ -73,6 +73,7 @@ function maskSetup(secrets) {
 const measure = {};
 
 async function capture(page, name) {
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(800);
   const leaks = await page.evaluate(() => window.__leaks());
   if (leaks.length) throw new Error(`${name} 畫面有未模糊的帳號文字`);
