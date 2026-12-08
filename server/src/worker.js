@@ -7,6 +7,7 @@ import { createApp, createAuthenticator } from './api.js';
 import { createDirectory } from './directory.js';
 import { GameError } from './game.js';
 import { createLobbyVerifier } from './lobbyTicket.js';
+import { withRange } from './media.js';
 import { createRoom } from './room.js';
 
 const DIRECTORY_NAME = 'global';
@@ -57,9 +58,11 @@ function appFor(env) {
 }
 
 export default {
-  fetch(request, env) {
-    // 靜態檔由 assets 直接回應；只有 /api/* 會進到這裡（wrangler.toml run_worker_first）
-    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+  async fetch(request, env) {
+    // 只有 wrangler.toml run_worker_first 列出的 /api/* 與 /media/* 會進到這裡，其餘靜態檔由 assets 直接回應
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/media/')) return withRange(request, await env.ASSETS.fetch(request));
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     return appFor(env)(request);
   },
 };
