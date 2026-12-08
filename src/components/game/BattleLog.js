@@ -4,10 +4,10 @@ import PropTypes from 'prop-types';
 import { getCardById } from '../../models/cards';
 
 const Panel = styled.section`
-  background: #1c2230;
-  border: 1px solid #2e3647;
-  border-radius: 14px;
-  padding: 4px 16px;
+  background: #141b29;
+  border: 1px solid #2a3448;
+  border-radius: 12px;
+  padding: 4px 18px;
 `;
 
 const Toggle = styled.button`
@@ -18,10 +18,10 @@ const Toggle = styled.button`
   align-items: center;
   background: none;
   border: none;
-  color: #e9ecef;
+  color: #f2c14e;
   font: inherit;
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 1.375rem;
+  font-weight: 800;
   cursor: pointer;
   padding: 0;
 
@@ -29,6 +29,13 @@ const Toggle = styled.button`
     outline: 2px solid #a5d8ff;
     outline-offset: 2px;
   }
+`;
+
+const RoundNote = styled.span`
+  margin-left: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #adb5bd;
 `;
 
 const Chevron = styled.span`
@@ -92,9 +99,9 @@ const BattleLog = ({ round, actions, selfId, defaultOpen }) => {
   const lines = (actions || []).map((action) => describe(action, selfId));
 
   return (
-    <Panel aria-label="上回合紀錄">
+    <Panel aria-label="上回合紀錄" data-testid="pm-log">
       <Toggle type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>上回合紀錄{round > 0 ? `（第 ${round} 回合）` : ''}</span>
+        <span>戰鬥紀錄{round > 0 && <RoundNote>第 {round} 回合</RoundNote>}</span>
         <Chevron open={open} aria-hidden="true">⌄</Chevron>
       </Toggle>
       {open && (lines.length > 0 ? (

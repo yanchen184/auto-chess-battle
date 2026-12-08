@@ -35,37 +35,52 @@ const TopBar = styled.header`
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
-  margin-bottom: 36px;
+  margin-bottom: 24px;
+  padding: 12px 20px;
+  background: #141b29;
+  border: 1px solid #2a3448;
+  border-radius: 12px;
 
   @media ${MOBILE} {
     display: flex;
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
   }
 `;
 
 const Title = styled.h1`
   margin: 0;
   justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 2.0625rem;
   font-weight: 800;
-  color: #f1f3f5;
+  color: #f2c14e;
   white-space: nowrap;
 
   @media ${MOBILE} {
+    gap: 6px;
     font-size: 1.25rem;
   }
 `;
 
+const TitleSuffix = styled.span`
+  @media ${MOBILE} {
+    display: none;
+  }
+`;
+
 const RoundPill = styled.span`
-  padding: 8px 24px;
-  border: 1px solid #3a4560;
+  padding: 6px 28px;
   border-radius: 999px;
-  background: #1a2130;
-  color: #f1f3f5;
-  font-size: 1.25rem;
-  font-weight: 700;
+  background: #f2c14e;
+  color: #1a1408;
+  font-size: 1.625rem;
+  font-weight: 800;
   white-space: nowrap;
 
   @media ${MOBILE} {
@@ -127,13 +142,13 @@ const Code = styled.code`
 
 const CopyButton = styled.button`
   flex: none;
-  min-width: 80px;
+  min-width: 72px;
   min-height: 44px;
   padding: 0 14px;
-  border: none;
+  border: 1px solid ${({ copied }) => (copied ? '#51cf66' : '#4a5468')};
   border-radius: 10px;
-  background: ${({ copied }) => (copied ? '#2b8a3e' : '#228be6')};
-  color: #fff;
+  background: ${({ copied }) => (copied ? 'rgba(43, 138, 62, 0.25)' : '#1f2838')};
+  color: ${({ copied }) => (copied ? '#8ce99a' : '#e9ecef')};
   font: inherit;
   font-size: 1.25rem;
   font-weight: 700;
@@ -204,12 +219,15 @@ const Column = styled.div`
   }
 `;
 
-/* 手機單欄時，出牌區排在上回合紀錄之前 */
-const LogSlot = styled.div`
+/* 右欄：選牌面板在上、戰鬥紀錄在下；手機單欄時排在棋盤之後 */
+const Side = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   min-width: 0;
 
   @media ${MOBILE} {
-    order: 1;
+    gap: 12px;
   }
 `;
 
@@ -227,8 +245,13 @@ const BoardWrap = styled.div`
 const StatusLine = styled.p`
   margin: 0;
   text-align: center;
-  font-size: 0.9375rem;
+  font-size: 1.375rem;
+  font-weight: 700;
   color: ${({ color }) => color};
+
+  @media ${MOBILE} {
+    font-size: 1rem;
+  }
 `;
 
 const ErrorLine = styled.p`
@@ -286,12 +309,18 @@ const Overlay = styled.div`
 
 const Dialog = styled.div`
   width: 100%;
-  max-width: 420px;
-  padding: 28px 24px 24px;
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: 32px 32px 28px;
   border-radius: 16px;
-  background: #1c2230;
-  border: 1px solid #2e3647;
+  background: #141b29;
+  border: 2px solid #e5b33e;
   text-align: center;
+
+  @media ${MOBILE} {
+    max-width: 320px;
+    padding: 24px 20px 20px;
+  }
   animation: pop 0.2s ease-out;
 
   @keyframes pop {
@@ -305,33 +334,114 @@ const Dialog = styled.div`
 `;
 
 const DialogTitle = styled.h2`
-  margin: 0 0 12px;
-  font-size: 2rem;
+  margin: 0 0 20px;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.1;
   color: ${({ color }) => color};
+
+  @media ${MOBILE} {
+    margin-bottom: 14px;
+    font-size: 2.25rem;
+  }
 `;
 
 const Avatar = styled.div`
-  font-size: 3.5rem;
+  width: 128px;
+  height: 128px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: ${({ bg }) => bg};
+  box-shadow: 0 0 0 4px #e5b33e;
+  font-size: 4rem;
   line-height: 1;
-  margin-bottom: 12px;
+
+  @media ${MOBILE} {
+    width: 80px;
+    height: 80px;
+    margin-bottom: 14px;
+    box-shadow: 0 0 0 3px #e5b33e;
+    font-size: 2.5rem;
+  }
 `;
 
 const Summary = styled.p`
+  margin: 0 0 6px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: #f1f3f5;
+
+  @media ${MOBILE} {
+    font-size: 1.0625rem;
+  }
+`;
+
+const SummaryDetail = styled.p`
   margin: 0 0 24px;
-  color: #ced4da;
+  font-size: 1rem;
+  color: #adb5bd;
+
+  @media ${MOBILE} {
+    margin-bottom: 18px;
+    font-size: 0.875rem;
+  }
 `;
 
 const DialogActions = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 `;
 
-const prefersCollapsedLog = () =>
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MOBILE).matches;
+const PlayAgain = styled(Button)`
+  min-height: 56px;
+  background: #f2c14e;
+  color: #1a1408;
+  font-size: 1.25rem;
+
+  @media ${MOBILE} {
+    min-height: 48px;
+    font-size: 1.0625rem;
+  }
+`;
+
+const BackHome = styled(Button)`
+  min-height: 56px;
+  background: transparent;
+  border: 1px solid #4a5468;
+  color: #e9ecef;
+  font-size: 1.25rem;
+
+  @media ${MOBILE} {
+    min-height: 48px;
+    font-size: 1.0625rem;
+  }
+`;
+
+const mobileQuery = () =>
+  (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(MOBILE) : null);
+
+const prefersCollapsedLog = () => Boolean(mobileQuery()?.matches);
+
+/** 視窗是否為手機寬度；跟著視窗縮放更新 */
+const useIsMobile = () => {
+  const [mobile, setMobile] = useState(prefersCollapsedLog);
+  useEffect(() => {
+    const query = mobileQuery();
+    if (!query) return undefined;
+    const onChange = (event) => setMobile(event.matches);
+    setMobile(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return mobile;
+};
 
 /**
- * 對局頁：頂列（回合、遊戲代碼）、雙方狀態、棋盤、上回合紀錄與選牌面板
+ * 對局頁：頂列（回合、遊戲代碼）、雙方狀態、棋盤、選牌面板與戰鬥紀錄
  */
 const Game = () => {
   const { gameId } = useParams();
@@ -347,6 +457,7 @@ const Game = () => {
   const [round, setRound] = useState(0);
   const [actionError, setActionError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const isMobile = useIsMobile();
 
   const playerId = currentPlayer?.id;
   const myCharacter = gameState?.players?.[playerId]?.character;
@@ -504,21 +615,29 @@ const Game = () => {
 
   const showCards = Boolean(me) && status === 'ready';
   const lastTurn = gameState?.moveHistory?.at(-1);
+  // 狀態訊息只出現一處：手機出牌時放在底部確認列，其餘放在棋盤下方
+  const hintInCards = showCards && isMobile;
 
   const renderGameOver = () => {
     if (!finished) return null;
     const won = winner && winnerId === playerId;
     const title = winner ? (won ? '勝利！' : '失敗！') : '平手！';
     const color = winner ? (won ? '#51cf66' : '#ff8787') : '#ced4da';
+    const detail = isMobile || !me ? `第 ${round} 回合結束` : `第 ${round} 回合結束・剩餘生命 ${me.health}`;
     return (
       <Overlay>
-        <Dialog role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+        <Dialog role="dialog" aria-modal="true" aria-labelledby="game-over-title" data-testid="pm-result">
           <DialogTitle id="game-over-title" color={color}>{title}</DialogTitle>
-          {winner?.characterData?.avatar && <Avatar aria-hidden="true">{winner.characterData.avatar}</Avatar>}
+          {winner?.characterData?.avatar && (
+            <Avatar aria-hidden="true" bg={winner.characterData.color || '#1f2838'} data-testid="pm-result-avatar">
+              {winner.characterData.avatar}
+            </Avatar>
+          )}
           <Summary>{statusInfo.message}</Summary>
+          <SummaryDetail>{detail}</SummaryDetail>
           <DialogActions>
-            <Button type="button" onClick={handlePlayAgain}>再玩一次</Button>
-            <Button type="button" tone="muted" onClick={handleBackToHome}>返回首頁</Button>
+            <PlayAgain type="button" onClick={handlePlayAgain} data-testid="pm-play-again">再玩一次</PlayAgain>
+            <BackHome type="button" onClick={handleBackToHome} data-testid="pm-back-home">返回首頁</BackHome>
           </DialogActions>
         </Dialog>
       </Overlay>
@@ -527,9 +646,9 @@ const Game = () => {
 
   return (
     <Page>
-      <TopBar>
-        <Title>自走棋對戰</Title>
-        <RoundPill>第 {round + (finished ? 0 : 1)} 回合</RoundPill>
+      <TopBar data-testid="pm-topbar">
+        <Title><span aria-hidden="true">⚔</span>自走棋<TitleSuffix>對戰</TitleSuffix></Title>
+        <RoundPill data-testid="pm-round">第 {round + (finished ? 0 : 1)} 回合</RoundPill>
         <GameCode>
           <CodeLabel>遊戲代碼</CodeLabel>
           <Code title={gameId}>{gameId}</Code>
@@ -562,34 +681,36 @@ const Game = () => {
           <BoardWrap>
             <GameBoard self={me} opponent={opponent} lastActions={lastTurn?.actions} />
           </BoardWrap>
-          {!showCards && !finished && <StatusLine color={statusInfo.color} role="status">{statusInfo.message}</StatusLine>}
+          {!hintInCards && !finished && (
+            <StatusLine color={statusInfo.color} role="status" data-testid="pm-status">{statusInfo.message}</StatusLine>
+          )}
           {allReady && status === 'ready' && (
             <Button type="button" tone="go" block onClick={handleExecuteRound}>執行回合</Button>
           )}
           {actionError && <ErrorLine role="alert">{actionError}</ErrorLine>}
-          <LogSlot>
-            <BattleLog
-              round={lastTurn?.round || 0}
-              actions={lastTurn?.actions}
-              selfId={playerId}
-              defaultOpen={!prefersCollapsedLog()}
-            />
-          </LogSlot>
         </Column>
 
-        {showCards && (
-          <CardSelection
-            availableCards={availableCards}
-            selectedCards={selectedCards}
-            onSelectCard={handleSelectCard}
-            onConfirmSelection={handleConfirmSelection}
-            selectionConfirmed={me.isReady}
-            player={me}
-            maxSelections={3}
-            hint={statusInfo.message}
-            hintColor={statusInfo.color}
+        <Side>
+          {showCards && (
+            <CardSelection
+              availableCards={availableCards}
+              selectedCards={selectedCards}
+              onSelectCard={handleSelectCard}
+              onConfirmSelection={handleConfirmSelection}
+              selectionConfirmed={me.isReady}
+              player={me}
+              maxSelections={3}
+              hint={hintInCards ? statusInfo.message : ''}
+              hintColor={statusInfo.color}
+            />
+          )}
+          <BattleLog
+            round={lastTurn?.round || 0}
+            actions={lastTurn?.actions}
+            selfId={playerId}
+            defaultOpen={!prefersCollapsedLog()}
           />
-        )}
+        </Side>
       </Layout>
 
       {renderGameOver()}
