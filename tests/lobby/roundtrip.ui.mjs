@@ -18,10 +18,12 @@ const RUN = Date.now().toString(36);
 const PASSWORD = 'auto-chess-2026';
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
-/** 固定出牌：戰士阿明三回合內擊倒法師小花（與 server/test/game.test.js 的完整對局相同） */
+/** 固定出牌：戰士阿明五回合內擊倒法師小花（與 server/test/game.test.js 的完整對局相同） */
 const ROUNDS = [
   { ming: ['前進1格'], hua: ['前進1格'] },
   { ming: ['前進1格', '猛擊'], hua: ['火球術'] },
+  { ming: ['猛擊'], hua: ['火球術'] },
+  { ming: ['猛擊'], hua: ['火球術'] },
   { ming: ['猛擊'], hua: ['火球術'] },
 ];
 
@@ -238,7 +240,7 @@ test('大廳帳號登入、對局伺服器驗票、完整對局、錯票與登�
   expect(signedOut.status).toBe(401);
   evidence.checks.outsider = { socket: outsiderSocket, join: outsiderJoin, createSignedOut: signedOut };
 
-  // 5. 三回合用畫面打完；第一回合雙方確認後，用小花的票證看伺服器只回她自己的出牌
+  // 5. 五回合用畫面打完；第一回合雙方確認後，用小花的票證看伺服器只回她自己的出牌
   evidence.checks.rounds = [];
   for (const [index, round] of ROUNDS.entries()) {
     await playCards(a, round.ming);

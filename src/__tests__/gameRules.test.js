@@ -19,9 +19,9 @@ const hits = (cardId, playerNumber) =>
 describe('角色與卡牌', () => {
   test('RULE-01 三名角色的生命值與魔力值', () => {
     expect(getAllCharacters().map(({ id, health, mana }) => [id, health, mana])).toEqual([
-      ['warrior', 120, 80],
-      ['mage', 80, 120],
-      ['rogue', 90, 100]
+      ['warrior', 180, 80],
+      ['mage', 130, 120],
+      ['rogue', 140, 100]
     ]);
   });
 

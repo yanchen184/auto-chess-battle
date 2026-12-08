@@ -72,14 +72,18 @@ export const calculateAttackEffect = (boardState, playerPosition, card, playerNu
   return affectedPositions;
 };
 
-// 雙方同時歸零為平手（winner 為 null）
-export const checkGameOver = (players) => {
+// 雙方同時歸零時，該回合造成傷害較多者勝；傷害相同為平手（winner 為 null）。
+// damageDealt：玩家 ID → 該回合造成的傷害，未提供時同時歸零一律平手。
+export const checkGameOver = (players, damageDealt = {}) => {
   if (!players) return { isOver: false, winner: null };
   const playerIds = Object.keys(players);
   if (playerIds.length !== 2) return { isOver: false, winner: null };
   const alive = playerIds.filter((id) => players[id].health > 0);
   if (alive.length === 2) return { isOver: false, winner: null };
-  return { isOver: true, winner: alive[0] ?? null };
+  if (alive.length === 1) return { isOver: true, winner: alive[0] };
+  const [first, second] = playerIds.map((id) => damageDealt[id] || 0);
+  if (first === second) return { isOver: true, winner: null };
+  return { isOver: true, winner: first > second ? playerIds[0] : playerIds[1] };
 };
 
 // 檢查一位玩家這回合的出牌：1～3 張、不重複、都在角色卡池內、魔力總和不超過目前魔力。
@@ -153,6 +157,7 @@ export const resolveRound = (gameData, selections, now = Date.now()) => {
 
   // 再以移動後的位置處理攻擊
   const attacks = [];
+  const damageDealt = Object.fromEntries(playerIds.map((id) => [id, 0]));
   for (const playerId of playerIds) {
     const player = players[playerId];
     for (const card of cardsOf(playerId).filter((c) => c.type === 'attack')) {
@@ -163,6 +168,7 @@ export const resolveRound = (gameData, selections, now = Date.now()) => {
       for (const pos of affectedPositions) {
         const targetId = boardState[pos.y][pos.x].playerId;
         if (targetId && targetId !== playerId) {
+          damageDealt[playerId] += card.damage;
           players[targetId].health = Math.max(0, players[targetId].health - card.damage);
         }
       }
@@ -171,7 +177,7 @@ export const resolveRound = (gameData, selections, now = Date.now()) => {
 
   const actions = [...moves, ...attacks];
   const round = (gameData.currentRound || 0) + 1;
-  const gameOver = checkGameOver(players);
+  const gameOver = checkGameOver(players, damageDealt);
   playerIds.forEach((id) => {
     const { selectedCards, ...publicState } = players[id];
     players[id] = { ...publicState, mana: recoverMana(publicState), isReady: false };

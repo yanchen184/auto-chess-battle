@@ -62,9 +62,9 @@
 - **THEN** 顯示需要兩名玩家的錯誤
 
 ### Requirement: 勝負
-一方生命歸零時，系統 SHALL 結束對局並記錄另一方獲勝；雙方同時歸零時對局結束為平手，`winner` 為 null。
+一方生命歸零時，系統 SHALL 結束對局並記錄另一方獲勝；雙方同一回合歸零時，比該回合各自造成的總傷害，多者獲勝，相同才平手（`winner` 為 null）。
 
-規則來源：README 只寫「當一方玩家生命值歸零時，遊戲結束，另一方獲勝」。平手取自`7675500` 版的 `src/firebase/gameService.js` `finishTurn`：存活人數 ≤ 1 時結束，`winner = alivePlayerIds[0] || null`。
+規則來源：README 只寫「當一方玩家生命值歸零時，遊戲結束，另一方獲勝」。同回合歸零的判定是 2026-12-08 尊上決定（orca 訊息 msg_3e178852b2a9）：「同回合雙方歸零時，比該回合造成的總傷害，多者勝，相同才平手」。舊版 `7675500` 的 `finishTurn` 一律判平手，已不採用。實作：`src/services/roundEngine.js` `checkGameOver(players, damageDealt)`，`damageDealt` 只累計命中對手的傷害；未提供時同時歸零判平手。
 
 #### Scenario: 判定勝者（RULE-06）
 - **WHEN** 只有一方生命歸零
@@ -74,9 +74,17 @@
 - **WHEN** 攻擊使對手生命歸零
 - **THEN** 對局狀態為已結束，勝者為攻擊者
 
-#### Scenario: 同時歸零（RULE-10、ROUND-15，原 RULE-G5）
-- **WHEN** 同一回合雙方生命都歸零
-- **THEN** 對局結束、沒有勝者；Realtime Database 不寫 `winner`，Firestore `games` 與 `game_history` 的 `winner` 為 null；畫面顯示「平手！」；管理頁勝率不計入
+#### Scenario: 同時歸零，傷害多者勝（ROUND-15、TIE-01、TIE-03）
+- **WHEN** 同一回合雙方生命都歸零，且一方該回合造成的傷害較多（例：直線斬擊 30 對火球術 35）
+- **THEN** 對局結束，造成傷害較多的一方獲勝；比的是造成的傷害，不是剩餘生命
+
+#### Scenario: 同時歸零且傷害相同（RULE-10、ROUND-16、TIE-02）
+- **WHEN** 同一回合雙方生命都歸零，且造成的傷害相同
+- **THEN** 對局結束、沒有勝者（`winner` 為 null），畫面顯示「平手！」
+
+#### Scenario: 只有一方歸零不看傷害（TIE-04）
+- **WHEN** 只有一方生命歸零
+- **THEN** 存活者獲勝，不比較傷害
 
 ### Requirement: 朝向
 玩家 1（座位 1，左側）SHALL 面向右（+x），玩家 2（座位 2，右側）面向左（−x）。前進、後退沿 x 軸；左、右沿 y 軸（y 向下增加，面向右時左手邊是 −y）。攻擊卡 3×3 圖形的中心是自己所在格，第 0 列是面向的前方一格，第 0 欄是左手邊。
@@ -161,8 +169,9 @@
 | 條件 | 證據 | 狀態 |
 |---|---|---|
 | RULE-01～10 | `src/__tests__/gameRules.test.js` | 通過 |
-| ROUND-01～15 | `src/__tests__/roundResolution.test.js` | 通過 |
-| RULE-10（原 G5） | `gameRules.test.js`、`roundResolution.test.js` ROUND-15、`server/test/game.test.js`「雙方同時歸零為平手」、`playerFlow.test.js` FLOW-13 | 通過 |
+| ROUND-01～16 | `src/__tests__/roundResolution.test.js` | 通過 |
+| 同回合歸零比傷害（TIE-01～04） | `src/__tests__/ruleMatrix.test.js`、`roundResolution.test.js` ROUND-15/16、`server/test/game.test.js`「雙方同時歸零時，該回合造成傷害較多的一方獲勝」「雙方同時歸零且造成傷害相同為平手」 | 通過 |
+| L3 規則矩陣、L1 不變量與座位對稱（MATRIX-*、INV-01、SYM-01/02） | `src/__tests__/ruleMatrix.test.js` | 通過 |
 | 原 ROUND-G3 | `server/test/game.test.js` | 通過 |
 | 自然對局到終局（朝向、魔力回復） | `server/test/game.test.js`「打完一場」；瀏覽器 `tests/lobby/roundtrip.ui.mjs` | 通過 |
 | RULE-G1、G4 | `src/__tests__/gameRules.test.js` | 缺口已重現（規則未知，未改） |

@@ -1,22 +1,22 @@
 {
-  "run": "mxdhcc9o",
+  "run": "mxeftuir",
   "lobby": {
     "origin": "http://localhost:8897",
-    "kind": "worker",
-    "workerDir": "C:/Users/user/orca/workspaces/game-lobby/auto-chess-launch"
+    "kind": "fake",
+    "workerDir": null
   },
   "accounts": {
     "ming": {
       "name": "大廳阿明",
-      "email": "ming-mxdhcc9o@example.test"
+      "email": "ming-mxeftuir@example.test"
     },
     "hua": {
       "name": "大廳小花",
-      "email": "hua-mxdhcc9o@example.test"
+      "email": "hua-mxeftuir@example.test"
     },
     "mallory": {
       "name": "大廳試錯",
-      "email": "mallory-mxdhcc9o@example.test"
+      "email": "mallory-mxeftuir@example.test"
     }
   },
   "checks": {
@@ -70,6 +70,24 @@
         "hua": [
           "火球術"
         ]
+      },
+      {
+        "round": 4,
+        "ming": [
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
+      },
+      {
+        "round": 5,
+        "ming": [
+          "猛擊"
+        ],
+        "hua": [
+          "火球術"
+        ]
       }
     ],
     "secrecy": {
@@ -95,7 +113,7 @@
       "alg": "ES256",
       "iss": "http://localhost:8897",
       "aud": "auto-chess",
-      "jti": "fc868b2e-07d8-4fc9-a257-a1ca94a2ba39",
+      "jti": "c3a12d16-1fb6-45a5-a725-2e9ed5a742fd",
       "ttl": 300,
       "firstUse": 200
     },
@@ -120,55 +138,55 @@
     "db": {
       "lobbyUsers": [
         {
-          "id": "daa6f44c-973e-43f1-be95-08aaf2d8a8d4",
+          "id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
           "name": "大廳阿明",
-          "email": "ming-mxdhcc9o@example.test",
-          "created_utc": "2026-12-07 16:23:38"
+          "email": "ming-mxeftuir@example.test",
+          "created_utc": "2026-12-08 08:29:02"
         },
         {
-          "id": "fb66cdb1-7a74-445a-933a-d7bae8fa810a",
+          "id": "7da663ec-f909-4784-b531-0d3f18a97d24",
           "name": "大廳小花",
-          "email": "hua-mxdhcc9o@example.test",
-          "created_utc": "2026-12-07 16:23:40"
+          "email": "hua-mxeftuir@example.test",
+          "created_utc": "2026-12-08 08:29:04"
         },
         {
-          "id": "24b863d7-64ad-486f-a6c6-b0a2ba39a5ce",
+          "id": "55bd38f9-b136-47ca-a2ef-39da93ce4242",
           "name": "大廳試錯",
-          "email": "mallory-mxdhcc9o@example.test",
-          "created_utc": "2026-12-07 16:23:43"
+          "email": "mallory-mxeftuir@example.test",
+          "created_utc": "2026-12-08 08:29:08"
         }
       ],
       "games": [
         {
-          "id": "HRC74Nf4GY",
-          "creator_id": "daa6f44c-973e-43f1-be95-08aaf2d8a8d4",
+          "id": "D869mu5Tda",
+          "creator_id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
           "creator_name": "大廳阿明",
           "creator_character": "warrior",
-          "opponent_id": "fb66cdb1-7a74-445a-933a-d7bae8fa810a",
+          "opponent_id": "7da663ec-f909-4784-b531-0d3f18a97d24",
           "opponent_name": "大廳小花",
           "opponent_character": "mage",
           "status": "finished",
-          "winner": "daa6f44c-973e-43f1-be95-08aaf2d8a8d4"
+          "winner": "41ac61d8-d49e-4645-a71f-e59ae620b9d3"
         }
       ],
       "usedTicket": {
-        "jti": "fc868b2e-07d8-4fc9-a257-a1ca94a2ba39",
-        "exp_utc": "2026-12-07 16:28:46"
+        "jti": "c3a12d16-1fb6-45a5-a725-2e9ed5a742fd",
+        "exp_utc": "2026-12-08 08:34:11"
       },
       "room": {
         "status": "finished",
-        "winner": "daa6f44c-973e-43f1-be95-08aaf2d8a8d4",
-        "currentRound": 3,
+        "winner": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
+        "currentRound": 5,
         "players": [
           {
-            "id": "daa6f44c-973e-43f1-be95-08aaf2d8a8d4",
+            "id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
             "name": "大廳阿明",
             "character": "warrior",
-            "health": 50,
+            "health": 40,
             "isReady": false
           },
           {
-            "id": "fb66cdb1-7a74-445a-933a-d7bae8fa810a",
+            "id": "7da663ec-f909-4784-b531-0d3f18a97d24",
             "name": "大廳小花",
             "character": "mage",
             "health": 0,
@@ -178,6 +196,6 @@
       }
     }
   },
-  "gameId": "HRC74Nf4GY",
+  "gameId": "D869mu5Tda",
   "pageErrors": []
 }
