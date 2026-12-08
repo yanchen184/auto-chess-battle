@@ -22,7 +22,7 @@ const Page = styled.div`
   box-sizing: border-box;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 8px 8px;
+  padding: 14px 5px 8px;
   color: #f1f3f5;
 
   @media ${MOBILE} {
@@ -198,8 +198,8 @@ const CopyIcon = styled.svg`
 
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 544px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 565px;
+  gap: 22px;
   align-items: start;
 
   @media ${MOBILE} {
