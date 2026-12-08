@@ -2,6 +2,7 @@
  * 大廳帳號端對端實測：大廳（game-lobby Worker 或 fakeLobby.mjs，見 lobbyTarget.mjs）＋自走棋 Worker（wrangler dev）＋真實畫面。
  * 阿明用 1440×900 桌機視窗，小花用 390×844 手機視窗。截圖與 roundtrip.json 寫到 SCREENSHOT_DIR。
  */
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { deserialize } from 'node:v8';
@@ -15,7 +16,7 @@ const GAME = GAME_ORIGIN;
 const TICKET_URL = `${LOBBY}/api/ticket?aud=auto-chess`;
 const OUT = SCREENSHOT_DIR;
 const RUN = Date.now().toString(36);
-const PASSWORD = 'auto-chess-2026';
+const PASSWORD = process.env.LOBBY_TEST_PASSWORD ?? `Test-${randomUUID()}`;
 const LOCAL = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
 /** 固定出牌：戰士阿明五回合內擊倒法師小花（與 server/test/game.test.js 的完整對局相同） */
