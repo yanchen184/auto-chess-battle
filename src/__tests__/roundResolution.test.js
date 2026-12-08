@@ -19,9 +19,9 @@ describe('回合結算', () => {
       alice({ position: { x: 1, y: 2 }, mana: 40, selectedCards: ['attack_straight_line', 'move_forward_1'] }),
       bob({ position: { x: 3, y: 2 } })
     ]);
-    // 40 − 10 − 25 = 5，回合結束回復 floor(80 / 2) = 40
+    // 40 − 10 − 25 = 5，回合結束回復 floor(80 / 2) = 40；法師 130 − 30 = 100
     expect(result.players.alice).toMatchObject({ position: { x: 2, y: 2 }, mana: 45 });
-    expect(result.players.bob.health).toBe(50);
+    expect(result.players.bob.health).toBe(100);
   });
 
   test('ROUND-02 回合結束後移除選牌、清除準備狀態，回合數加 1', () => {
@@ -65,7 +65,7 @@ describe('回合結算', () => {
     ]);
     expect(result.players.alice.position).toEqual({ x: 3, y: 2 });
     expect(result.players.alice.mana).toBe(80);
-    expect(result.players.alice.health).toBe(100);
+    expect(result.players.alice.health).toBe(160);
     expect(result.moveHistory[0].actions.filter((a) => a.type === 'move')).toEqual([]);
   });
 
@@ -81,7 +81,7 @@ describe('回合結算', () => {
     expect(result.boardState[2][1].playerId).toBeNull();
   });
 
-  test('ROUND-15 雙方同時歸零時對局結束為平手（原 RULE-G5）', () => {
+  test('ROUND-15 雙方同時歸零時，該回合造成傷害較多者勝（直線斬擊 30 < 火球術 35）', () => {
     const result = play([
       alice({ position: { x: 2, y: 2 }, health: 30, selectedCards: ['attack_straight_line'] }),
       bob({ position: { x: 3, y: 2 }, health: 30, selectedCards: ['attack_fireball'] })
@@ -89,6 +89,15 @@ describe('回合結算', () => {
     expect(result.status).toBe('finished');
     expect(result.players.alice.health).toBe(0);
     expect(result.players.bob.health).toBe(0);
+    expect(result.winner).toBe('bob');
+  });
+
+  test('ROUND-16 雙方同時歸零且造成傷害相同時平手', () => {
+    const result = play([
+      alice({ position: { x: 2, y: 2 }, health: 30, selectedCards: ['attack_straight_line'] }),
+      player('bob', 'warrior', { seat: 2, position: { x: 3, y: 2 }, health: 30, selectedCards: ['attack_straight_line'] })
+    ]);
+    expect(result.status).toBe('finished');
     expect(result.winner).toBeNull();
   });
 
@@ -119,7 +128,7 @@ describe('回合結算', () => {
       expect.objectContaining({ x: 3, y: 2, hit: true }),
       expect.objectContaining({ x: 2, y: 2, hit: false })
     ]);
-    expect(result.players.alice.health).toBe(120);
+    expect(result.players.alice.health).toBe(180);
   });
 });
 

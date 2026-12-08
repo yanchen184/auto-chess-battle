@@ -34,7 +34,7 @@ describe('建立與加入', () => {
     const game = startedGame();
     assert.equal(game.status, 'ready');
     assert.equal(game.opponentId, 'bob');
-    assert.deepEqual([game.players.alice.seat, game.players.alice.position, game.players.alice.health], [1, { x: 0, y: 2 }, 120]);
+    assert.deepEqual([game.players.alice.seat, game.players.alice.position, game.players.alice.health], [1, { x: 0, y: 2 }, 180]);
     assert.deepEqual([game.players.bob.seat, game.players.bob.position, game.players.bob.mana], [2, { x: 4, y: 2 }, 120]);
   });
 
@@ -94,32 +94,49 @@ describe('結算', () => {
     assert.equal(outcome.state.players.alice.isReady, false);
   });
 
-  it('打完一場：第三回合 alice 獲勝，之後不能再選牌或執行', () => {
+  it('打完一場：第五回合 alice 獲勝，之後不能再選牌或執行', () => {
     let game = playRound(startedGame(), ['move_forward_1'], ['move_forward_1']).state;
     game = playRound(game, ['move_forward_1', 'attack_bash'], ['attack_fireball']).state;
     assert.deepEqual(game.players.alice.position, { x: 2, y: 2 });
-    assert.deepEqual([game.players.alice.health, game.players.alice.mana], [85, 80]);
-    assert.deepEqual([game.players.bob.health, game.players.bob.mana], [40, 120]);
+    assert.deepEqual([game.players.alice.health, game.players.alice.mana], [145, 80]);
+    assert.deepEqual([game.players.bob.health, game.players.bob.mana], [90, 120]);
+    game = playRound(game, ['attack_bash'], ['attack_fireball']).state;
+    game = playRound(game, ['attack_bash'], ['attack_fireball']).state;
+    assert.deepEqual([game.players.alice.health, game.players.bob.health], [75, 10]);
 
     const final = playRound(game, ['attack_bash'], ['attack_fireball']);
     assert.equal(final.isGameOver, true);
     assert.equal(final.state.status, 'finished');
     assert.equal(final.state.winner, 'alice');
-    assert.equal(final.state.currentRound, 3);
-    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [50, 0]);
+    assert.equal(final.state.currentRound, 5);
+    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [40, 0]);
     fails(() => submitCards(final.state, {}, 'alice', ['attack_bash']), 409, '目前不能選牌');
     fails(() => executeRound(final.state, {}, 'alice'), 409, '回合已在執行或遊戲已結束');
     assert.equal(summarize(final.state).winner, 'alice');
   });
 
-  it('雙方同時歸零為平手', () => {
+  /** 打完三回合：alice 20 生命、bob 50 生命，雙方都在彼此攻擊範圍內 */
+  const nearDeath = () => {
     let game = playRound(startedGame(), ['move_forward_1'], ['move_forward_1']).state;
-    game = playRound(game, ['move_forward_1'], ['attack_meteor', 'attack_fireball', 'attack_lightning']).state;
-    assert.deepEqual([game.players.alice.health, game.players.alice.mana], [10, 80]);
-    assert.deepEqual([game.players.bob.health, game.players.bob.mana], [80, 70]);
-    const final = playRound(game, ['attack_bash', 'attack_straight_line', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
+    game = playRound(game, ['move_forward_1', 'attack_bash'], ['attack_meteor', 'attack_fireball']).state;
+    game = playRound(game, ['attack_bash'], ['attack_meteor', 'attack_fireball']).state;
+    assert.deepEqual([game.players.alice.health, game.players.bob.health], [20, 50]);
+    return game;
+  };
+
+  it('雙方同時歸零時，該回合造成傷害較多的一方獲勝', () => {
+    const final = playRound(nearDeath(), ['attack_bash', 'attack_straight_line', 'attack_sweep'], ['attack_fireball']);
+    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [0, 0]);
+    assert.equal(final.state.status, 'finished');
+    assert.equal(final.winner, 'alice');
+    assert.equal(summarize(final.state).winner, 'alice');
+  });
+
+  it('雙方同時歸零且造成傷害相同為平手', () => {
+    const final = playRound(nearDeath(), ['attack_bash', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
+    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [0, 0]);
     assert.equal(final.state.status, 'finished');
     assert.equal(final.winner, null);
-    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [0, 0]);
+    assert.equal(summarize(final.state).winner, null);
   });
 });

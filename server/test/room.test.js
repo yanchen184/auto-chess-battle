@@ -119,8 +119,8 @@ describe('GameRoom', () => {
     };
     await round(['move_forward_1'], ['move_forward_1']);
     await round(['move_forward_1', 'attack_bash'], ['attack_fireball']);
-    await round(['attack_bash'], ['attack_fireball']);
-    assert.deepEqual(alice.last('result').result, { round: 3, isGameOver: true, winner: 'alice' });
+    for (let i = 0; i < 3; i++) await round(['attack_bash'], ['attack_fireball']);
+    assert.deepEqual(alice.last('result').result, { round: 5, isGameOver: true, winner: 'alice' });
     assert.equal(bob.last('state').game.status, 'finished');
     assert.equal(bob.last('state').game.winner, 'alice');
     assert.deepEqual(records.at(-1).winner, 'alice');

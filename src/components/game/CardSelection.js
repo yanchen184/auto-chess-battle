@@ -1,376 +1,362 @@
-import React, { useState } from 'react';
+import React from 'react';
 import styled from 'styled-components';
 import PropTypes from 'prop-types';
-import { AttackPatternDisplay } from './AttackPatternDisplay';
 
-// Styled Components
-const Container = styled.div`
+const Panel = styled.section`
+  background: #1c2230;
+  border: 1px solid #2e3647;
+  border-radius: 14px;
+  padding: 12px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  margin: 20px 0;
-  width: 100%;
+  gap: 14px;
+  min-width: 0;
+
+  @media (max-width: 900px) {
+    gap: 6px;
+    padding: 12px 0 0;
+    background: transparent;
+    border: none;
+    border-top: 1px solid #2e3647;
+    border-radius: 0;
+  }
 `;
 
-const SectionTitle = styled.h3`
-  font-size: 1.2rem;
-  margin-bottom: 10px;
-  color: #ffffff;
+const Header = styled.div`
+  order: -2;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
 `;
 
-const CardsContainer = styled.div`
+const Title = styled.h3`
+  margin: 0;
+  font-size: 1.625rem;
+  font-weight: 800;
+
+  @media (max-width: 900px) {
+    font-size: 0.9375rem;
+  }
+`;
+
+const ManaLeft = styled.span`
+  font-size: 1.0625rem;
+  color: #a5d8ff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  @media (max-width: 900px) {
+    font-size: 0.875rem;
+  }
+`;
+
+const Divider = styled.hr`
+  border: none;
+  border-top: 1px solid #2e3647;
+  margin: 0;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
+`;
+
+const SubTitle = styled.h4`
+  margin: -6px 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f1f3f5;
+  text-align: left;
+
+  @media (max-width: 900px) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    color: #74c0fc;
+  }
+`;
+
+const Grid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (max-width: 900px) {
+    gap: 8px;
+  }
+`;
+
+const Card = styled.button`
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  align-content: start;
+  gap: 10px;
+  min-height: 117px;
+  padding: 12px 14px;
+  text-align: left;
+  color: #f1f3f5;
+  background: ${({ selected }) => (selected ? '#1f3550' : '#252c3b')};
+  border: 2px solid ${({ selected }) => (selected ? '#4dabf7' : '#343c4f')};
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+
+  &:hover:not(:disabled) {
+    border-color: ${({ selected }) => (selected ? '#74c0fc' : '#4a5468')};
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #a5d8ff;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 4px 8px;
+    min-height: 0;
+    padding: 6px 10px;
+  }
+`;
+
+const Icon = styled.span`
+  font-size: 2.25rem;
+  line-height: 1;
+  text-align: center;
+
+  @media (max-width: 900px) {
+    font-size: 1.375rem;
+  }
+`;
+
+const Name = styled.span`
+  font-size: 1.5rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 900px) {
+    font-size: 0.9375rem;
+  }
+`;
+
+const Meta = styled.span`
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 8px 10px;
+  align-items: center;
+  font-size: 1rem;
+
+  @media (max-width: 900px) {
+    gap: 6px;
+    font-size: 0.75rem;
+  }
+`;
+
+const DamageRow = styled.span`
+  grid-column: 1 / -1;
+  font-size: 1rem;
+  color: #ffa8a8;
+
+  @media (max-width: 900px) {
+    font-size: 0.8125rem;
+  }
+`;
+
+const Pill = styled.span`
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: ${({ bg }) => bg};
+  color: ${({ fg }) => fg};
+  font-weight: ${({ strong }) => (strong ? 700 : 400)};
+  white-space: nowrap;
+
+  @media (max-width: 900px) {
+    padding: 1px 8px;
+  }
+`;
+
+const Badge = styled.span`
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #4dabf7;
+  color: #0b1a2b;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
   justify-content: center;
 `;
 
-const Card = styled.div`
-  width: 120px;
-  height: 160px;
-  background-color: ${({ selected, cardColor }) => 
-    selected ? `${cardColor || '#4dabf7'}` : '#f8f9fa'};
-  color: ${({ selected }) => (selected ? '#ffffff' : '#333333')};
-  border-radius: 8px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 10px;
-  cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  opacity: ${({ disabled }) => (disabled ? 0.6 : 1)};
-  border: 2px solid ${({ selected, cardColor }) => 
-    selected ? '#ffffff' : cardColor || '#4dabf7'};
-  
-  &:hover {
-    transform: ${({ disabled }) => (disabled ? 'none' : 'translateY(-5px)')};
-    box-shadow: ${({ disabled }) => (disabled ? '0 4px 8px rgba(0, 0, 0, 0.1)' : '0 8px 16px rgba(0, 0, 0, 0.2)')};
-  }
-`;
-
-const CardHeader = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 5px;
-`;
-
-const CardIcon = styled.div`
-  font-size: 1.5rem;
-`;
-
-const CardCost = styled.div`
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-`;
-
-const CardName = styled.div`
-  font-size: 0.9rem;
-  font-weight: bold;
-  text-align: center;
-  margin-bottom: 5px;
-`;
-
-const CardDescription = styled.div`
-  font-size: 0.75rem;
-  flex-grow: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-`;
-
-const CardType = styled.div`
-  font-size: 0.7rem;
-  text-align: center;
-  padding: 2px 5px;
-  background-color: ${({ type, selected }) => {
-    if (selected) {
-      return 'rgba(255, 255, 255, 0.2)';
-    }
-    switch (type) {
-      case 'movement':
-        return '#4dabf7';
-      case 'attack':
-        return '#ff6b6b';
-      default:
-        return '#aaaaaa';
-    }
-  }};
-  color: ${({ selected }) => (selected ? '#ffffff' : '#ffffff')};
-  border-radius: 4px;
-  margin-top: 5px;
-`;
-
-const SelectedCardsSection = styled.div`
-  padding: 15px;
-  background-color: #2a2a2a;
-  border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-`;
-
-const SelectedCardsGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 15px;
-`;
-
-const ConfirmButton = styled.button`
-  padding: 12px 20px;
-  background-color: ${({ disabled }) => (disabled ? '#868e96' : '#37b24d')};
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
-  transition: background-color 0.3s ease;
-  margin-top: 20px;
+const Confirm = styled.button`
   width: 100%;
-  
-  &:hover {
-    background-color: ${({ disabled }) => (disabled ? '#868e96' : '#2b8a3e')};
+  margin-top: auto;
+  min-height: 60px;
+  border: none;
+  border-radius: 12px;
+  background: ${({ disabled }) => (disabled ? '#3a4256' : '#228be6')};
+  color: ${({ disabled }) => (disabled ? '#8a93a6' : '#ffffff')};
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
+
+  &:hover:not(:disabled) {
+    background: #1c7ed6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #a5d8ff;
+    outline-offset: 2px;
   }
 `;
 
-const CardPopover = styled.div`
-  position: absolute;
-  z-index: 10;
-  background-color: #1a1a1a;
-  padding: 15px;
-  border-radius: 8px;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
-  min-width: 200px;
-  top: ${({ position }) => position === 'top' ? 'auto' : '100%'};
-  bottom: ${({ position }) => position === 'top' ? '100%' : 'auto'};
-  left: 50%;
-  transform: translateX(-50%);
-  margin: ${({ position }) => position === 'top' ? '0 0 10px 0' : '10px 0 0 0'};
-  
-  &:after {
-    content: '';
-    position: absolute;
-    width: 0;
-    height: 0;
-    border-left: 8px solid transparent;
-    border-right: 8px solid transparent;
-    ${({ position }) => position === 'top' 
-      ? 'border-top: 8px solid #1a1a1a; bottom: -8px;' 
-      : 'border-bottom: 8px solid #1a1a1a; top: -8px;'
-    }
-    left: 50%;
-    transform: translateX(-50%);
+const ConfirmBar = styled.div`
+  display: contents;
+
+  @media (max-width: 900px) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    margin: 0 -12px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(20, 26, 38, 0.94);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #2e3647;
+    z-index: 5;
   }
 `;
 
-const InfoGrid = styled.div`
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 5px 10px;
+const BarHint = styled.p`
+  order: -1;
+  margin: -8px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: ${({ color }) => color};
+  text-align: left;
+
+  @media (max-width: 900px) {
+    order: 0;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 400;
+    text-align: center;
+  }
 `;
 
-const InfoLabel = styled.div`
-  font-size: 0.8rem;
-  color: #aaaaaa;
-`;
-
-const InfoValue = styled.div`
-  font-size: 0.8rem;
-  color: #ffffff;
-`;
+const TYPE_LABEL = { movement: '移動', attack: '攻擊' };
 
 /**
- * 卡牌選擇組件
- * 
- * @param {Object} props - 組件屬性
- * @param {Array} props.availableCards - 可選卡牌列表
- * @param {Array} props.selectedCards - 已選卡牌列表
- * @param {Function} props.onSelectCard - 選擇卡牌處理函數
- * @param {Function} props.onConfirmSelection - 確認選擇處理函數
- * @param {Boolean} props.selectionConfirmed - 是否已確認選擇
- * @param {Object} props.player - 玩家資料
- * @param {Number} props.maxSelections - 最大選擇數量
+ * 選牌面板：卡池依固定順序排列，點卡片切換選取，徽章標示出牌順序
  */
 const CardSelection = ({
-  availableCards = [],
-  selectedCards = [],
+  availableCards,
+  selectedCards,
   onSelectCard,
   onConfirmSelection,
-  selectionConfirmed = false,
+  selectionConfirmed,
   player,
-  maxSelections = 3
+  maxSelections,
+  hint,
+  hintColor
 }) => {
-  const [hoveredCard, setHoveredCard] = useState(null);
-  const [popoverPosition, setPopoverPosition] = useState('bottom');
-  
-  // 處理卡牌點擊
-  const handleCardClick = (card) => {
-    if (selectionConfirmed) {
-      return;
-    }
-    
-    onSelectCard(card);
-  };
-  
-  // 確認是否已選擇卡牌
-  const isCardSelected = (card) => {
-    return selectedCards.some(selectedCard => selectedCard.id === card.id);
-  };
-  
-  // 確認卡牌是否可選
-  const isCardSelectable = (card) => {
-    if (!player || selectionConfirmed) {
-      return false;
-    }
-    
-    // 已選的卡可以再點一次取消
-    if (isCardSelected(card)) {
-      return true;
-    }
+  const selectedCost = selectedCards.reduce((sum, card) => sum + card.manaCost, 0);
+  const mana = player?.mana ?? 0;
+  const orderOf = (card) => selectedCards.findIndex((c) => c.id === card.id);
 
-    if (selectedCards.length >= maxSelections) {
-      return false;
-    }
+  const canToggle = (card) => {
+    if (selectionConfirmed || !player) return false;
+    if (orderOf(card) >= 0) return true;
+    return selectedCards.length < maxSelections && mana >= selectedCost + card.manaCost;
+  };
 
-    // 已選卡牌加上這張的魔力總和不可超過目前魔力
-    const selectedCost = selectedCards.reduce((sum, selectedCard) => sum + selectedCard.manaCost, 0);
-    return player.mana >= selectedCost + card.manaCost;
-  };
-  
-  // 處理卡牌鼠標移入
-  const handleCardMouseEnter = (card, event) => {
-    // 根據鼠標位置決定彈出位置
-    const rect = event.currentTarget.getBoundingClientRect();
-    const windowHeight = window.innerHeight;
-    const bottomSpace = windowHeight - rect.bottom;
-    
-    setPopoverPosition(bottomSpace < 200 ? 'top' : 'bottom');
-    setHoveredCard(card);
-  };
-  
-  // 處理卡牌鼠標移出
-  const handleCardMouseLeave = () => {
-    setHoveredCard(null);
-  };
-  
-  // 渲染卡牌
-  const renderCard = (card, index) => {
-    const selected = isCardSelected(card);
-    const selectable = isCardSelectable(card);
-    
-    return (
-      <Card 
-        key={`${card.id}-${index}`}
-        onClick={() => selectable && handleCardClick(card)}
-        selected={selected}
-        disabled={!selectable}
-        cardColor={card.color}
-        onMouseEnter={(e) => handleCardMouseEnter(card, e)}
-        onMouseLeave={handleCardMouseLeave}
-      >
-        <CardHeader>
-          <CardIcon>{card.icon}</CardIcon>
-          <CardCost>🔮 {card.manaCost}</CardCost>
-        </CardHeader>
-        <CardName>{card.name}</CardName>
-        <CardDescription>{card.description}</CardDescription>
-        <CardType type={card.type} selected={selected}>
-          {card.type === 'movement' ? '移動' : '攻擊'}
-        </CardType>
-        
-        {/* 卡牌詳情彈出框 */}
-        {hoveredCard && hoveredCard.id === card.id && (
-          <CardPopover position={popoverPosition}>
-            <InfoGrid>
-              <InfoLabel>名稱:</InfoLabel>
-              <InfoValue>{card.name}</InfoValue>
-              
-              <InfoLabel>類型:</InfoLabel>
-              <InfoValue>{card.type === 'movement' ? '移動' : '攻擊'}</InfoValue>
-              
-              <InfoLabel>魔力消耗:</InfoLabel>
-              <InfoValue>{card.manaCost}</InfoValue>
-              
-              {card.type === 'movement' && (
-                <>
-                  <InfoLabel>移動方向:</InfoLabel>
-                  <InfoValue>{
-                    card.direction === 'forward' ? '前進' :
-                    card.direction === 'backward' ? '後退' :
-                    card.direction === 'left' ? '左移' :
-                    card.direction === 'right' ? '右移' : '未知'
-                  }</InfoValue>
-                  
-                  <InfoLabel>移動距離:</InfoLabel>
-                  <InfoValue>{card.range} 格</InfoValue>
-                </>
-              )}
-              
-              {card.type === 'attack' && (
-                <>
-                  <InfoLabel>傷害值:</InfoLabel>
-                  <InfoValue>{card.damage}</InfoValue>
-                  
-                  <InfoLabel>攻擊模式:</InfoLabel>
-                  <InfoValue>
-                    <AttackPatternDisplay pattern={card.pattern} size={15} />
-                  </InfoValue>
-                </>
-              )}
-            </InfoGrid>
-          </CardPopover>
-        )}
-      </Card>
-    );
-  };
-  
   return (
-    <Container>
-      {/* 已選卡牌區域 */}
-      <SelectedCardsSection>
-        <SectionTitle>已選擇卡牌 ({selectedCards.length}/{maxSelections})</SectionTitle>
-        
-        {selectedCards.length > 0 ? (
-          <SelectedCardsGrid>
-            {selectedCards.map((card, index) => renderCard(card, index))}
-          </SelectedCardsGrid>
-        ) : (
-          <div style={{ textAlign: 'center', color: '#aaaaaa', padding: '20px' }}>
-            尚未選擇任何卡牌
-          </div>
-        )}
-        
-        <ConfirmButton 
+    <Panel aria-label="選牌">
+      <Header>
+        <Title>已選擇卡牌 ({selectedCards.length}/{maxSelections})</Title>
+        <ManaLeft>魔力 {mana - selectedCost} / {mana}</ManaLeft>
+      </Header>
+      <Divider />
+      <SubTitle>可用卡牌</SubTitle>
+      <Grid>
+        {availableCards.map((card) => {
+          const order = orderOf(card);
+          return (
+            <Card
+              key={card.id}
+              type="button"
+              selected={order >= 0}
+              aria-pressed={order >= 0}
+              disabled={!canToggle(card)}
+              onClick={() => onSelectCard(card)}
+              title={card.description}
+            >
+              <Icon aria-hidden="true">{card.icon}</Icon>
+              <Name>{card.name}</Name>
+              <Meta>
+                <Pill bg="#1971c2" fg="#fff" strong>魔力 {card.manaCost}</Pill>
+                <Pill bg="#343c4f" fg="#ced4da">{TYPE_LABEL[card.type] || card.type}</Pill>
+              </Meta>
+              {card.type === 'attack' && <DamageRow>傷害 {card.damage}</DamageRow>}
+              {order >= 0 && <Badge aria-label={`第 ${order + 1} 張`}>{order + 1}</Badge>}
+            </Card>
+          );
+        })}
+      </Grid>
+      <ConfirmBar>
+        {hint && <BarHint color={hintColor} role="status">{hint}</BarHint>}
+        <Confirm
+          type="button"
           onClick={onConfirmSelection}
           disabled={selectedCards.length === 0 || selectionConfirmed}
         >
           {selectionConfirmed ? '已確認' : '確認選擇'}
-        </ConfirmButton>
-      </SelectedCardsSection>
-      
-      {/* 可用卡牌區域 */}
-      <div>
-        <SectionTitle>可用卡牌</SectionTitle>
-        <CardsContainer>
-          {availableCards.map((card, index) => renderCard(card, index))}
-        </CardsContainer>
-      </div>
-    </Container>
+        </Confirm>
+      </ConfirmBar>
+    </Panel>
   );
 };
 
 CardSelection.propTypes = {
-  availableCards: PropTypes.array,
-  selectedCards: PropTypes.array,
+  availableCards: PropTypes.arrayOf(PropTypes.object).isRequired,
+  selectedCards: PropTypes.arrayOf(PropTypes.object).isRequired,
   onSelectCard: PropTypes.func.isRequired,
   onConfirmSelection: PropTypes.func.isRequired,
   selectionConfirmed: PropTypes.bool,
   player: PropTypes.object,
-  maxSelections: PropTypes.number
+  maxSelections: PropTypes.number,
+  hint: PropTypes.string,
+  hintColor: PropTypes.string
+};
+
+CardSelection.defaultProps = {
+  selectionConfirmed: false,
+  player: null,
+  maxSelections: 3,
+  hint: '',
+  hintColor: '#4dabf7'
 };
 
 export default CardSelection;

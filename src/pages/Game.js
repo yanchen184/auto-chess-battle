@@ -5,201 +5,348 @@ import { useGame } from '../contexts/GameContext';
 import GameBoard from '../components/game/GameBoard';
 import PlayerStatus from '../components/game/PlayerStatus';
 import CardSelection from '../components/game/CardSelection';
-import { AttackPatternLarge } from '../components/game/AttackPatternDisplay';
-import { connectGame, drawCardsForPlayer, checkGameOver } from '../services/gameService';
+import BattleLog from '../components/game/BattleLog';
+import { connectGame } from '../services/gameService';
 import { describeLobbyError } from '../services/lobby';
-import { getCardById } from '../models/cards';
+import { getCardById, getCharacterCards } from '../models/cards';
+import { getCharacterById } from '../models/characters';
 
-// Styled Components
-const GameContainer = styled.div`
-  max-width: 1200px;
+const MOBILE = '(max-width: 900px)';
+const DRAW_MESSAGE = '雙方同時倒下，平手！';
+const COPIED_MS = 2000;
+
+const Page = styled.div`
+  width: 100%;
+  flex: 1;
+  align-self: stretch;
+  box-sizing: border-box;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 20px;
-  color: white;
+  padding: 0 8px 8px;
+  color: #f1f3f5;
 
-  @media (max-width: 600px) {
-    padding: 12px;
+  @media ${MOBILE} {
+    padding: 4px 12px 12px;
   }
 `;
 
-const GameHeader = styled.div`
-  display: flex;
-  justify-content: space-between;
+const TopBar = styled.header`
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin-bottom: 36px;
 
-  @media (max-width: 600px) {
-    flex-direction: column;
-    align-items: stretch;
+  @media ${MOBILE} {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
   }
 `;
 
 const Title = styled.h1`
-  font-size: 2rem;
   margin: 0;
+  justify-self: start;
+  font-size: 2.0625rem;
+  font-weight: 800;
+  color: #f1f3f5;
   white-space: nowrap;
 
-  @media (max-width: 600px) {
-    font-size: 1.5rem;
+  @media ${MOBILE} {
+    font-size: 1.25rem;
   }
 `;
 
-const GameId = styled.div`
-  background-color: #2a2a2a;
-  padding: 10px;
-  border-radius: 4px;
-  font-family: monospace;
-  font-size: 0.9rem;
+const RoundPill = styled.span`
+  padding: 8px 24px;
+  border: 1px solid #3a4560;
+  border-radius: 999px;
+  background: #1a2130;
+  color: #f1f3f5;
+  font-size: 1.25rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  @media ${MOBILE} {
+    padding: 4px 12px;
+    font-size: 0.9375rem;
+  }
+`;
+
+const GameCode = styled.div`
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
+  font-size: 1.125rem;
+  color: #c1c7d0;
+
+  @media ${MOBILE} {
+    display: grid;
+    grid-template-columns: auto 32px;
+    grid-template-areas: 'label copy' 'code copy';
+    column-gap: 8px;
+    row-gap: 0;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+`;
+
+const CodeLabel = styled.span`
+  @media ${MOBILE} {
+    grid-area: label;
+  }
+`;
+
+const Code = styled.code`
+  min-width: 0;
+  padding: 8px 16px;
+  border: 1px solid #3a4560;
+  border-radius: 10px;
+  background: #141a26;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #f1f3f5;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+
+  @media ${MOBILE} {
+    grid-area: code;
+    max-width: 96px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 0.875rem;
+    letter-spacing: 0.02em;
+  }
 `;
 
 const CopyButton = styled.button`
-  background-color: #4dabf7;
-  color: white;
+  flex: none;
+  min-width: 80px;
+  min-height: 44px;
+  padding: 0 14px;
   border: none;
-  border-radius: 4px;
-  padding: 5px 10px;
+  border-radius: 10px;
+  background: ${({ copied }) => (copied ? '#2b8a3e' : '#228be6')};
+  color: #fff;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
   cursor: pointer;
-  font-size: 0.8rem;
-  
-  &:hover {
-    background-color: #3b8de0;
+  transition: background 0.15s ease;
+
+  &:focus-visible {
+    outline: 2px solid #a5d8ff;
+    outline-offset: 2px;
+  }
+
+  @media ${MOBILE} {
+    position: relative;
+    grid-area: copy;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 8px;
+
+    /* 觸控熱區擴到 44×44 */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+    }
   }
 `;
 
-const GameLayout = styled.div`
+const CopyText = styled.span`
+  @media ${MOBILE} {
+    display: none;
+  }
+`;
+
+const CopyIcon = styled.svg`
+  display: none;
+
+  @media ${MOBILE} {
+    display: block;
+  }
+`;
+
+const Layout = styled.div`
   display: grid;
-  grid-template-columns: 250px 1fr 250px;
+  grid-template-columns: minmax(0, 1fr) 544px;
   gap: 20px;
-  
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto;
+  align-items: start;
+
+  @media ${MOBILE} {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 `;
 
-const PlayerColumn = styled.div`
+const Column = styled.div`
   display: flex;
   flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  @media ${MOBILE} {
+    display: contents;
+  }
 `;
 
-const CentralColumn = styled.div`
+/* 手機單欄時，出牌區排在上回合紀錄之前 */
+const LogSlot = styled.div`
+  min-width: 0;
+
+  @media ${MOBILE} {
+    order: 1;
+  }
+`;
+
+const HudRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+`;
+
+const BoardWrap = styled.div`
+  display: flex;
+  justify-content: center;
+`;
+
+const StatusLine = styled.p`
+  margin: 0;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: ${({ color }) => color};
+`;
+
+const ErrorLine = styled.p`
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(240, 62, 62, 0.12);
+  border: 1px solid rgba(255, 135, 135, 0.4);
+  color: #ffa8a8;
+  font-size: 0.875rem;
+`;
+
+const Button = styled.button`
+  min-height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 10px;
+  background: ${({ tone }) => ({ go: '#2f9e44', muted: '#495063' }[tone] || '#228be6')};
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: ${({ block }) => (block ? '100%' : 'auto')};
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #a5d8ff;
+    outline-offset: 2px;
+  }
+`;
+
+const Centered = styled.div`
+  padding: 64px 16px;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 20px;
 `;
 
-const GameStatus = styled.div`
-  background-color: #2a2a2a;
-  padding: 15px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  text-align: center;
-`;
-
-const RoundCounter = styled.div`
-  font-size: 1.2rem;
-  margin-bottom: 10px;
-`;
-
-const StatusMessage = styled.div`
-  font-size: 1rem;
-  color: ${({ color }) => color || 'white'};
-`;
-
-const Timer = styled.div`
-  font-size: 1.5rem;
-  margin-top: 10px;
-  font-weight: bold;
-`;
-
-const ActionButton = styled.button`
-  background-color: ${({ disabled, color }) => disabled ? '#868e96' : color || '#4dabf7'};
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 12px 20px;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: ${({ disabled }) => disabled ? 'not-allowed' : 'pointer'};
-  margin-top: 15px;
-  width: 100%;
-  
-  &:hover {
-    background-color: ${({ disabled, color }) => 
-      disabled ? '#868e96' : color ? `${color}dd` : '#3b8de0'};
-  }
-`;
-
-const GameOverModal = styled.div`
+const Overlay = styled.div`
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.8);
+  inset: 0;
+  background: rgba(8, 10, 16, 0.78);
   display: flex;
   justify-content: center;
   align-items: center;
+  padding: 16px;
   z-index: 100;
 `;
 
-const ModalContent = styled.div`
-  background-color: #2a2a2a;
-  padding: 30px;
-  border-radius: 8px;
+const Dialog = styled.div`
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 24px 24px;
+  border-radius: 16px;
+  background: #1c2230;
+  border: 1px solid #2e3647;
   text-align: center;
-  max-width: 500px;
-  width: 90%;
+  animation: pop 0.2s ease-out;
+
+  @keyframes pop {
+    from { transform: scale(0.96); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
-const DRAW_MESSAGE = '雙方同時倒下，平手！';
-
-const WinnerTitle = styled.h2`
+const DialogTitle = styled.h2`
+  margin: 0 0 12px;
   font-size: 2rem;
-  margin-bottom: 20px;
-  color: ${({ color }) => color || '#4dabf7'};
+  color: ${({ color }) => color};
 `;
 
-const WinnerAvatar = styled.div`
-  font-size: 4rem;
-  margin-bottom: 20px;
+const Avatar = styled.div`
+  font-size: 3.5rem;
+  line-height: 1;
+  margin-bottom: 12px;
 `;
+
+const Summary = styled.p`
+  margin: 0 0 24px;
+  color: #ced4da;
+`;
+
+const DialogActions = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+`;
+
+const prefersCollapsedLog = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MOBILE).matches;
 
 /**
- * 遊戲頁面組件
+ * 對局頁：頂列（回合、遊戲代碼）、雙方狀態、棋盤、上回合紀錄與選牌面板
  */
 const Game = () => {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const { currentPlayer, /* currentGame, */ setCurrentGame, resetGame } = useGame();
-  
-  // 遊戲狀態
+  const { currentPlayer, setCurrentGame, resetGame } = useGame();
+
   const [gameState, setGameState] = useState(null);
-  // const [gameDoc, setGameDoc] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
-  // 卡牌選擇
   const [availableCards, setAvailableCards] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
   const [ownSelection, setOwnSelection] = useState(null);
-  
-  // 遊戲邏輯
   const [round, setRound] = useState(0);
-  const [highlightedCells/* , setHighlightedCells */] = useState([]);
-  const [selectedCard/* , setSelectedCard */] = useState(null);
-  const [effectCells/* , setEffectCells */] = useState([]);
-  const [gameOver, setGameOver] = useState(false);
-  
-  // 計時器
-  const [timer/* , setTimer */] = useState(null);
-  
-  // 回合操作失敗只顯示提示，不中斷對局畫面
   const [actionError, setActionError] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   const playerId = currentPlayer?.id;
   const myCharacter = gameState?.players?.[playerId]?.character;
@@ -219,9 +366,6 @@ const Game = () => {
         setCurrentGame(game);
         setOwnSelection(selection);
         setRound(game.currentRound || 0);
-        if (checkGameOver(game.players).isOver) {
-          setGameOver(true);
-        }
         setLoading(false);
       },
       onError: (connectionError) => {
@@ -237,12 +381,12 @@ const Game = () => {
     };
   }, [gameId, playerId, setCurrentGame]);
 
-  // 每回合依即時狀態中的角色重抽手牌，並清掉上一回合的選擇
+  // 手牌固定為角色卡池；每回合清掉上一回合的選擇
   useEffect(() => {
     if (!myCharacter) {
       return;
     }
-    setAvailableCards(drawCardsForPlayer(myCharacter, 10));
+    setAvailableCards(getCharacterCards(getCharacterById(myCharacter)?.cardPool));
     setSelectedCards([]);
     setActionError(null);
   }, [myCharacter, round]);
@@ -253,340 +397,203 @@ const Game = () => {
       setSelectedCards(ownSelection.cards.map(getCardById).filter(Boolean));
     }
   }, [ownSelection, round]);
-  
-  // 當選擇卡牌時
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const handleSelectCard = (card) => {
-    // 如果卡牌已選擇，則移除
-    if (selectedCards.some(c => c.id === card.id)) {
-      setSelectedCards(selectedCards.filter(c => c.id !== card.id));
+    if (selectedCards.some((c) => c.id === card.id)) {
+      setSelectedCards(selectedCards.filter((c) => c.id !== card.id));
       return;
     }
-    
-    // 如果已經選擇了3張卡，則不能再選
     if (selectedCards.length >= 3) {
       return;
     }
-    
-    // 添加卡牌到已選擇列表
     setSelectedCards([...selectedCards, card]);
   };
-  
-  // 確認卡牌選擇
+
   const handleConfirmSelection = async () => {
     if (!gameState || !currentPlayer || selectedCards.length === 0) {
       return;
     }
-    
     try {
-      // 將選擇的卡牌ID提交到服務器
-      const cardIds = selectedCards.map(card => card.id);
-      
       setActionError(null);
-      await connectionRef.current?.submit(cardIds);
-    } catch (error) {
-      console.error('確認卡牌選擇錯誤:', error);
-      setActionError(`提交卡牌選擇失敗：${error.message}`);
+      await connectionRef.current?.submit(selectedCards.map((card) => card.id));
+    } catch (submitError) {
+      console.error('確認卡牌選擇錯誤:', submitError);
+      setActionError(`提交卡牌選擇失敗：${submitError.message}`);
     }
   };
-  
-  // 執行回合
+
   const handleExecuteRound = async () => {
     if (!gameState) {
       return;
     }
-    
     try {
       setActionError(null);
       await connectionRef.current?.execute();
-    } catch (error) {
-      console.error('執行回合錯誤:', error);
-      setActionError(`執行回合失敗：${error.message}`);
+    } catch (executeError) {
+      console.error('執行回合錯誤:', executeError);
+      setActionError(`執行回合失敗：${executeError.message}`);
     }
   };
-  
-  // 複製遊戲ID
+
   const handleCopyGameId = () => {
     navigator.clipboard.writeText(gameId)
-      .then(() => {
-        alert('遊戲ID已複製到剪貼板');
-      })
-      .catch(err => {
-        console.error('複製失敗:', err);
-      });
+      .then(() => setCopied(true))
+      .catch((copyError) => console.error('複製失敗:', copyError));
   };
-  
-  // 返回首頁
-  const handleBackToHome = () => {
-    navigate('/');
-  };
-  
-  // 重新開始遊戲
+
+  const handleBackToHome = () => navigate('/');
+
   const handlePlayAgain = () => {
     resetGame();
     navigate('/select');
   };
-  
-  // 獲取當前玩家資訊
-  const getCurrentPlayerInfo = () => {
-    if (!gameState || !currentPlayer) {
-      return null;
-    }
-    
-    return gameState.players[currentPlayer.id];
-  };
-  
-  // 獲取對手玩家資訊
-  const getOpponentPlayerInfo = () => {
-    if (!gameState || !currentPlayer) {
-      return null;
-    }
-    
-    // 找出非當前玩家的玩家
-    const opponentId = Object.keys(gameState.players).find(id => id !== currentPlayer.id);
-    
-    if (!opponentId) {
-      return null;
-    }
-    
-    return gameState.players[opponentId];
-  };
-  
-  // 獲取遊戲狀態信息
-  const getGameStatusInfo = () => {
-    if (!gameState) {
-      return { message: '載入中...', color: 'white' };
-    }
-    
-    const currentPlayerInfo = getCurrentPlayerInfo();
-    
-    switch (gameState.status) {
-      case 'waiting':
-        return { message: '等待對手加入...', color: '#aaaaaa' };
-        
-      case 'ready':
-        if (currentPlayerInfo && !currentPlayerInfo.isReady) {
-          return { message: '請選擇卡牌並確認', color: '#4dabf7' };
-        }
-        if (areAllPlayersReady()) {
-          return { message: '雙方已確認，可以執行回合', color: '#37b24d' };
-        }
-        return { message: '等待對手選擇卡牌...', color: '#aaaaaa' };
-        
-      case 'executing':
-        return { message: '回合執行中...', color: '#f59f00' };
-        
-      case 'finished':
-        const gameOverStatus = checkGameOver(gameState.players);
-        if (gameOverStatus.isOver) {
-          const winner = gameState.players[gameOverStatus.winner];
-          if (!winner) {
-            return { message: DRAW_MESSAGE, color: '#aaaaaa' };
-          }
-          if (gameOverStatus.winner === currentPlayer.id) {
-            return { message: '恭喜你贏得了遊戲！', color: '#37b24d' };
-          } else {
-            return { message: `${winner.name} 贏得了遊戲！`, color: '#f03e3e' };
-          }
-        }
-        return { message: '遊戲結束', color: '#aaaaaa' };
-        
-      default:
-        return { message: '未知狀態', color: '#aaaaaa' };
-    }
-  };
-  
-  // 檢查是否所有玩家都已準備好
-  const areAllPlayersReady = () => {
-    if (!gameState || !gameState.players) {
-      return false;
-    }
-    
-    return Object.values(gameState.players).every(player => player.isReady);
-  };
-  
-  // 渲染遊戲完結模態框
-  const renderGameOverModal = () => {
-    if (!gameOver || !gameState) {
-      return null;
-    }
-    
-    const gameOverStatus = checkGameOver(gameState.players);
-    if (!gameOverStatus.isOver) {
-      return null;
-    }
-    
-    const winner = gameState.players[gameOverStatus.winner];
-    const isCurrentPlayerWinner = gameOverStatus.winner === currentPlayer?.id;
-    let title = '平手！';
-    let summary = DRAW_MESSAGE;
-    if (winner) {
-      title = isCurrentPlayerWinner ? '勝利！' : '失敗！';
-      summary = isCurrentPlayerWinner ? '恭喜你贏得了遊戲！' : `${winner.name} 贏得了遊戲！`;
-    }
-    
-    return (
-      <GameOverModal>
-        <ModalContent>
-          <WinnerTitle color={winner?.characterData?.color}>
-            {title}
-          </WinnerTitle>
-          
-          {winner && <WinnerAvatar>{winner.characterData?.avatar}</WinnerAvatar>}
-          
-          <div style={{ marginBottom: '20px' }}>
-            {summary}
-          </div>
-          
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-            <ActionButton 
-              onClick={handlePlayAgain}
-              color="#4dabf7"
-            >
-              再玩一次
-            </ActionButton>
-            
-            <ActionButton 
-              onClick={handleBackToHome}
-              color="#868e96"
-            >
-              返回首頁
-            </ActionButton>
-          </div>
-        </ModalContent>
-      </GameOverModal>
-    );
-  };
-  
-  // 如果正在載入，顯示載入中
+
   if (loading) {
     return (
-      <GameContainer>
-        <div style={{ textAlign: 'center', padding: '50px' }}>
-          載入中...
-        </div>
-      </GameContainer>
+      <Page>
+        <Centered role="status">載入中...</Centered>
+      </Page>
     );
   }
-  
-  // 如果有錯誤，顯示錯誤訊息
+
   if (error) {
     return (
-      <GameContainer>
-        <div style={{ textAlign: 'center', padding: '50px', color: '#f03e3e' }}>
-          {error}
-          <div style={{ marginTop: '20px' }}>
-            <ActionButton onClick={handleBackToHome}>
-              返回首頁
-            </ActionButton>
-          </div>
-        </div>
-      </GameContainer>
+      <Page>
+        <Centered>
+          <ErrorLine role="alert">{error}</ErrorLine>
+          <Button type="button" onClick={handleBackToHome}>返回首頁</Button>
+        </Centered>
+      </Page>
     );
   }
-  
-  // 獲取遊戲狀態信息
-  const statusInfo = getGameStatusInfo();
-  const currentPlayerInfo = getCurrentPlayerInfo();
-  const opponentPlayerInfo = getOpponentPlayerInfo();
-  
+
+  const players = gameState?.players || {};
+  const me = playerId ? players[playerId] : null;
+  const opponentId = Object.keys(players).find((id) => id !== playerId);
+  const opponent = opponentId ? players[opponentId] : null;
+  const allReady = Object.values(players).length > 0 && Object.values(players).every((p) => p.isReady);
+  const status = gameState?.status;
+  const finished = status === 'finished';
+  const winnerId = gameState?.winner ?? null;
+  const winner = winnerId ? players[winnerId] : null;
+
+  const statusInfo = (() => {
+    switch (status) {
+      case 'waiting':
+        return { message: '等待對手加入...', color: '#adb5bd' };
+      case 'ready':
+        if (me && !me.isReady) return { message: '請選擇卡牌並確認', color: '#74c0fc' };
+        if (allReady) return { message: '雙方已確認，可以執行回合', color: '#51cf66' };
+        return { message: '等待對手選擇卡牌...', color: '#adb5bd' };
+      case 'executing':
+        return { message: '回合執行中...', color: '#fcc419' };
+      case 'finished':
+        if (!winner) return { message: DRAW_MESSAGE, color: '#adb5bd' };
+        if (winnerId === playerId) return { message: '恭喜你贏得了遊戲！', color: '#51cf66' };
+        return { message: `${winner.name} 贏得了遊戲！`, color: '#ff8787' };
+      default:
+        return { message: '載入中...', color: '#adb5bd' };
+    }
+  })();
+
+  const showCards = Boolean(me) && status === 'ready';
+  const lastTurn = gameState?.moveHistory?.at(-1);
+
+  const renderGameOver = () => {
+    if (!finished) return null;
+    const won = winner && winnerId === playerId;
+    const title = winner ? (won ? '勝利！' : '失敗！') : '平手！';
+    const color = winner ? (won ? '#51cf66' : '#ff8787') : '#ced4da';
+    return (
+      <Overlay>
+        <Dialog role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+          <DialogTitle id="game-over-title" color={color}>{title}</DialogTitle>
+          {winner?.characterData?.avatar && <Avatar aria-hidden="true">{winner.characterData.avatar}</Avatar>}
+          <Summary>{statusInfo.message}</Summary>
+          <DialogActions>
+            <Button type="button" onClick={handlePlayAgain}>再玩一次</Button>
+            <Button type="button" tone="muted" onClick={handleBackToHome}>返回首頁</Button>
+          </DialogActions>
+        </Dialog>
+      </Overlay>
+    );
+  };
+
   return (
-    <GameContainer>
-      <GameHeader>
+    <Page>
+      <TopBar>
         <Title>自走棋對戰</Title>
-        <GameId>
-          遊戲ID: {gameId}
-          <CopyButton onClick={handleCopyGameId}>複製</CopyButton>
-        </GameId>
-      </GameHeader>
-      
-      <GameLayout>
-        {/* 左側: 當前玩家狀態 */}
-        <PlayerColumn>
-          {currentPlayerInfo && (
-            <PlayerStatus 
-              player={currentPlayerInfo}
-              isCurrentPlayer={true}
+        <RoundPill>第 {round + (finished ? 0 : 1)} 回合</RoundPill>
+        <GameCode>
+          <CodeLabel>遊戲代碼</CodeLabel>
+          <Code title={gameId}>{gameId}</Code>
+          <CopyButton
+            type="button"
+            copied={copied}
+            onClick={handleCopyGameId}
+            aria-label={copied ? '已複製' : '複製'}
+            aria-live="polite"
+          >
+            <CopyText>{copied ? '已複製' : '複製'}</CopyText>
+            <CopyIcon width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              {copied ? <path d="M5 12l5 5 9-10" /> : (
+                <>
+                  <rect x="8" y="8" width="12" height="12" rx="2" />
+                  <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+                </>
+              )}
+            </CopyIcon>
+          </CopyButton>
+        </GameCode>
+      </TopBar>
+
+      <Layout>
+        <Column>
+          <HudRow>
+            {me && <PlayerStatus player={me} isCurrentPlayer finished={finished} />}
+            {opponent && <PlayerStatus player={opponent} isCurrentPlayer={false} finished={finished} />}
+          </HudRow>
+          <BoardWrap>
+            <GameBoard self={me} opponent={opponent} lastActions={lastTurn?.actions} />
+          </BoardWrap>
+          {!showCards && !finished && <StatusLine color={statusInfo.color} role="status">{statusInfo.message}</StatusLine>}
+          {allReady && status === 'ready' && (
+            <Button type="button" tone="go" block onClick={handleExecuteRound}>執行回合</Button>
+          )}
+          {actionError && <ErrorLine role="alert">{actionError}</ErrorLine>}
+          <LogSlot>
+            <BattleLog
+              round={lastTurn?.round || 0}
+              actions={lastTurn?.actions}
+              selfId={playerId}
+              defaultOpen={!prefersCollapsedLog()}
             />
-          )}
-          
-          {selectedCard && selectedCard.type === 'attack' && (
-            <AttackPatternLarge
-              pattern={selectedCard.pattern}
-              title={selectedCard.name}
-              description={selectedCard.description}
-              damage={selectedCard.damage}
-              color={selectedCard.color}
-            />
-          )}
-        </PlayerColumn>
-        
-        {/* 中間: 遊戲棋盤和狀態 */}
-        <CentralColumn>
-          <GameStatus>
-            <RoundCounter>回合 {round}</RoundCounter>
-            <StatusMessage color={statusInfo.color}>
-              {statusInfo.message}
-            </StatusMessage>
-            {timer && <Timer>{timer}</Timer>}
-            {actionError && (
-              <StatusMessage role="alert" color="#ff8787">
-                {actionError}
-              </StatusMessage>
-            )}
-          </GameStatus>
-          
-          {gameState && (
-            <GameBoard
-              boardState={gameState.boardState}
-              player1={currentPlayerInfo}
-              player2={opponentPlayerInfo}
-              highlightedCells={highlightedCells}
-              effectCells={effectCells}
-              onCellClick={(x, y) => {
-                // 處理移動或攻擊
-              }}
-              interactive={false}
-            />
-          )}
-          
-          {/* 回合執行按鈕 */}
-          {gameState && areAllPlayersReady() && gameState.status === 'ready' && (
-            <ActionButton 
-              onClick={handleExecuteRound}
-              color="#37b24d"
-            >
-              執行回合
-            </ActionButton>
-          )}
-        </CentralColumn>
-        
-        {/* 右側: 對手玩家狀態 */}
-        <PlayerColumn>
-          {opponentPlayerInfo && (
-            <PlayerStatus 
-              player={opponentPlayerInfo}
-              isCurrentPlayer={false}
-            />
-          )}
-        </PlayerColumn>
-      </GameLayout>
-      
-      {/* 卡牌選擇區 */}
-      {currentPlayerInfo && gameState && gameState.status === 'ready' && (
-        <CardSelection
-          availableCards={availableCards}
-          selectedCards={selectedCards}
-          onSelectCard={handleSelectCard}
-          onConfirmSelection={handleConfirmSelection}
-          selectionConfirmed={currentPlayerInfo.isReady}
-          player={currentPlayerInfo}
-          maxSelections={3}
-        />
-      )}
-      
-      {/* 遊戲結束模態框 */}
-      {renderGameOverModal()}
-    </GameContainer>
+          </LogSlot>
+        </Column>
+
+        {showCards && (
+          <CardSelection
+            availableCards={availableCards}
+            selectedCards={selectedCards}
+            onSelectCard={handleSelectCard}
+            onConfirmSelection={handleConfirmSelection}
+            selectionConfirmed={me.isReady}
+            player={me}
+            maxSelections={3}
+            hint={statusInfo.message}
+            hintColor={statusInfo.color}
+          />
+        )}
+      </Layout>
+
+      {renderGameOver()}
+    </Page>
   );
 };
 

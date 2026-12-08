@@ -8,7 +8,7 @@ const Characters = [
     id: 'warrior',
     name: '戰士',
     description: '強大的近戰戰士，擅長承受傷害並近身攻擊',
-    health: 120,
+    health: 180,
     mana: 80,
     cardPool: [
       'move_forward_1',
@@ -27,7 +27,7 @@ const Characters = [
     id: 'mage',
     name: '法師',
     description: '強大的遠程法師，擅長使用魔法造成大範圍傷害',
-    health: 80,
+    health: 130,
     mana: 120,
     cardPool: [
       'move_forward_1',
@@ -46,7 +46,7 @@ const Characters = [
     id: 'rogue',
     name: '盜賊',
     description: '敏捷的刺客，擅長快速移動和精準打擊',
-    health: 90,
+    health: 140,
     mana: 100,
     cardPool: [
       'move_forward_1',
