@@ -96,6 +96,13 @@
 - **WHEN** 以 390×844 加入對局並出牌到終局
 - **THEN** 顯示勝負畫面
 
+### Requirement: 對局頁視覺對齊
+對局頁與結束畫面 SHALL 依 `docs/pixel-match/targets/` 排版：寬度大於 900px 時兩欄，右欄 565px 放選牌與戰鬥紀錄（`src/pages/Game.js:201`），棋盤格 99px（`src/components/game/GameBoard.js:10`）；900px 以下單欄。結束畫面顯示勝負、勝者頭像、狀態訊息與「第 N 回合結束」，桌機另加剩餘生命（`src/pages/Game.js:626`），兩個按鈕直排。
+
+#### Scenario: 正式站量測（pixelmatch.mjs）
+- **WHEN** 以 1440×900 與 390×844 從大廳登入打到第 3 回合與終局
+- **THEN** 各區塊與目標稿的差距在容差內或已在 `docs/pixel-match/diff-table.md` 說明，且頁面沒有水平捲動
+
 ## Evidence and limits
 
 | 條件 | 證據 | 狀態 |
@@ -103,5 +110,6 @@
 | FLOW-01～15 | `src/__tests__/playerFlow.test.js` | 通過 |
 | 勝敗計算（STATS-01～03） | `src/__tests__/characterStats.test.js` | 通過 |
 | 桌機 1440 與手機 390 從大廳登入打完一場 | `tests/lobby/roundtrip.ui.mjs`，`docs/screenshots/lobby-sso/` | 通過 |
+| 對局頁視覺對齊 | `tests/production/pixelmatch.mjs`，`docs/pixel-match/diff-table.md` | 通過 |
 
 - 讀碼得出、未實測：紀錄頁的熱門卡牌仍是固定資料。
