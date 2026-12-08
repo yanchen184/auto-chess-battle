@@ -1,0 +1,285 @@
+{
+  "game-1440": {
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "blocks": {
+      "pm-topbar": {
+        "x": 25,
+        "y": 26,
+        "w": 1390,
+        "h": 73,
+        "fontSize": 16
+      },
+      "pm-round": {
+        "x": 638,
+        "y": 39,
+        "w": 164,
+        "h": 47,
+        "fontSize": 26
+      },
+      "pm-hud-self": {
+        "x": 25,
+        "y": 123,
+        "w": 396,
+        "h": 190,
+        "fontSize": 16
+      },
+      "pm-hud-foe": {
+        "x": 433,
+        "y": 123,
+        "w": 396,
+        "h": 190,
+        "fontSize": 16
+      },
+      "pm-board": {
+        "x": 146,
+        "y": 329,
+        "w": 561,
+        "h": 591,
+        "fontSize": 16
+      },
+      "pm-cards": {
+        "x": 850,
+        "y": 123,
+        "w": 565,
+        "h": 612,
+        "fontSize": 16
+      },
+      "pm-confirm": {
+        "x": 869,
+        "y": 650,
+        "w": 527,
+        "h": 66,
+        "fontSize": 24
+      },
+      "pm-log": {
+        "x": 850,
+        "y": 755,
+        "w": 565,
+        "h": 178,
+        "fontSize": 16
+      },
+      "pm-status": {
+        "x": 25,
+        "y": 936,
+        "w": 803,
+        "h": 30,
+        "fontSize": 22
+      }
+    }
+  },
+  "game-390": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "blocks": {
+      "pm-topbar": {
+        "x": 12,
+        "y": 4,
+        "w": 366,
+        "h": 51,
+        "fontSize": 16
+      },
+      "pm-round": {
+        "x": 133,
+        "y": 16,
+        "w": 86,
+        "h": 28,
+        "fontSize": 15
+      },
+      "pm-hud-self": {
+        "x": 12,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-hud-foe": {
+        "x": 201,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-board": {
+        "x": 21,
+        "y": 199,
+        "w": 348,
+        "h": 375,
+        "fontSize": 16
+      },
+      "pm-cards": {
+        "x": 12,
+        "y": 586,
+        "w": 366,
+        "h": 437,
+        "fontSize": 16
+      },
+      "pm-confirm": {
+        "x": 23,
+        "y": 786,
+        "w": 344,
+        "h": 50,
+        "fontSize": 20
+      },
+      "pm-log": {
+        "x": 12,
+        "y": 1035,
+        "w": 366,
+        "h": 178,
+        "fontSize": 16
+      }
+    }
+  },
+  "result-1440": {
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "blocks": {
+      "pm-topbar": {
+        "x": 25,
+        "y": 26,
+        "w": 1390,
+        "h": 73,
+        "fontSize": 16
+      },
+      "pm-round": {
+        "x": 638,
+        "y": 39,
+        "w": 164,
+        "h": 47,
+        "fontSize": 26
+      },
+      "pm-hud-self": {
+        "x": 25,
+        "y": 123,
+        "w": 396,
+        "h": 190,
+        "fontSize": 16
+      },
+      "pm-hud-foe": {
+        "x": 433,
+        "y": 123,
+        "w": 396,
+        "h": 190,
+        "fontSize": 16
+      },
+      "pm-board": {
+        "x": 146,
+        "y": 329,
+        "w": 561,
+        "h": 591,
+        "fontSize": 16
+      },
+      "pm-log": {
+        "x": 850,
+        "y": 123,
+        "w": 565,
+        "h": 118,
+        "fontSize": 16
+      },
+      "pm-result": {
+        "x": 495,
+        "y": 192,
+        "w": 450,
+        "h": 516,
+        "fontSize": 16
+      },
+      "pm-result-avatar": {
+        "x": 656,
+        "y": 308,
+        "w": 128,
+        "h": 128,
+        "fontSize": 64
+      },
+      "pm-play-again": {
+        "x": 529,
+        "y": 550,
+        "w": 382,
+        "h": 58,
+        "fontSize": 26
+      },
+      "pm-back-home": {
+        "x": 529,
+        "y": 620,
+        "w": 382,
+        "h": 58,
+        "fontSize": 26
+      }
+    }
+  },
+  "result-390": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "blocks": {
+      "pm-topbar": {
+        "x": 12,
+        "y": 4,
+        "w": 366,
+        "h": 51,
+        "fontSize": 16
+      },
+      "pm-round": {
+        "x": 133,
+        "y": 16,
+        "w": 86,
+        "h": 28,
+        "fontSize": 15
+      },
+      "pm-hud-self": {
+        "x": 12,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-hud-foe": {
+        "x": 201,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-board": {
+        "x": 21,
+        "y": 199,
+        "w": 348,
+        "h": 375,
+        "fontSize": 16
+      },
+      "pm-log": {
+        "x": 12,
+        "y": 586,
+        "w": 366,
+        "h": 54,
+        "fontSize": 16
+      },
+      "pm-result": {
+        "x": 59,
+        "y": 226,
+        "w": 272,
+        "h": 393,
+        "fontSize": 16
+      },
+      "pm-result-avatar": {
+        "x": 155,
+        "y": 303,
+        "w": 80,
+        "h": 80,
+        "fontSize": 40
+      },
+      "pm-play-again": {
+        "x": 81,
+        "y": 488,
+        "w": 228,
+        "h": 48,
+        "fontSize": 17
+      },
+      "pm-back-home": {
+        "x": 81,
+        "y": 548,
+        "w": 228,
+        "h": 48,
+        "fontSize": 17
+      }
+    }
+  }
+}
