@@ -19,6 +19,26 @@
 | 遊戲 | https://autochess.yanchen.app/ |
 | 大廳（登入） | https://game.yanchen.app/ |
 
+## 影片
+
+| 影片 | 長度 | 內容 | 網址 |
+|---|---|---|---|
+| 驗收片 | 1:58 | 正式環境兩位玩家從大廳登入，同局打完 5 回合到結算；左桌機（戰士）、右手機（法師），疊步驟字幕 | https://autochess.yanchen.app/media/auto-chess-acceptance.mp4 |
+| 宣傳片 | 0:53 | 同一局的真實畫面剪輯，含標題卡與字幕 | https://autochess.yanchen.app/media/auto-chess-promo.mp4 |
+
+播放頁與審片表：https://html.yanchen.app/auto-chess-videos/
+
+重錄與合成（需 ffmpeg；帳號 JSON 格式見 `tests/production/video.mjs` 開頭）：
+
+1. 錄正式環境畫面：
+   ```
+   node tests/production/video.mjs --accounts <帳號 JSON> --out <錄影目錄>
+   ```
+2. 合成驗收片與宣傳片：
+   ```
+   node tests/production/video-compose.mjs --take <錄影目錄> --out <輸出目錄>
+   ```
+
 ## 技術架構
 
 | 部分 | 位置 | 說明 |
