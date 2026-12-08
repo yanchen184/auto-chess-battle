@@ -7,71 +7,67 @@ import { getCharacterById } from '../../models/characters';
 const CELL = 'var(--cell)';
 
 const Grid = styled.div`
-  --cell: 82px;
+  --cell: 86px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(${BOARD_SIZE}, ${CELL});
   grid-template-rows: repeat(${BOARD_SIZE}, ${CELL});
-  gap: 10px;
-  padding: 6px;
-  background: #1b1d23;
-  border: 1px solid #343a46;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 14px;
+  background: #0d1420;
+  border: 3px solid #e5b33e;
+  border-radius: 14px;
   width: max-content;
   margin: 0 auto;
 
   @media (max-width: 900px) {
-    --cell: 50px;
-    gap: 4px;
-    padding: 0;
-    background: transparent;
-    border: none;
+    --cell: 60px;
+    gap: 6px;
+    padding: 10px;
+    border-width: 2px;
+    border-radius: 12px;
   }
 `;
 
 const Cell = styled.div`
   position: relative;
-  border-radius: 8px;
-  background: ${({ trail }) => (trail ? '#2f3a4d' : '#2b2f38')};
-  outline: ${({ trail }) => (trail ? '1px dashed #74c0fc' : 'none')};
-  outline-offset: -4px;
+  border-radius: 6px;
+  background: #172033;
+  box-shadow: ${({ trail }) => (trail ? 'none' : 'inset 0 0 0 1px #2a3850')};
+  outline: ${({ trail }) => (trail ? '2px dashed rgba(241, 243, 245, 0.75)' : 'none')};
+  outline-offset: -2px;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  @media (max-width: 900px) {
-    background: ${({ trail }) => (trail ? '#22344d' : '#132337')};
-    box-shadow: inset 0 0 0 1px #2f455d;
-  }
 `;
 
 const flash = keyframes`
-  0% { opacity: 0.85; }
-  100% { opacity: 0.35; }
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
 `;
 
 const AttackMark = styled.div`
   position: absolute;
   inset: 0;
-  border-radius: 8px;
-  background: ${({ hit }) => (hit ? 'rgba(255, 107, 107, 0.55)' : 'rgba(255, 107, 107, 0.18)')};
-  border: 2px solid ${({ hit }) => (hit ? '#ff6b6b' : 'rgba(255, 107, 107, 0.45)')};
-  animation: ${flash} 0.9s ease-out forwards;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ hit }) => (hit ? 'rgba(168, 40, 52, 0.55)' : 'rgba(168, 40, 52, 0.22)')};
+  border: 2px solid ${({ hit }) => (hit ? '#e0525e' : 'rgba(224, 82, 94, 0.5)')};
+  animation: ${flash} 0.6s ease-out forwards;
   pointer-events: none;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
-    opacity: 0.5;
   }
 `;
 
 const Damage = styled.span`
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #ffe3e3;
+  font-size: calc(${CELL} * 0.36);
+  font-weight: 800;
+  color: #ff6b6b;
+  font-variant-numeric: tabular-nums;
 `;
 
 const Token = styled.div`
@@ -98,10 +94,15 @@ const Facing = styled.span`
 `;
 
 const Caption = styled.p`
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   text-align: center;
-  font-size: 0.75rem;
-  color: #868e96;
+  font-size: 0.9375rem;
+  color: #c1c7d0;
+  word-spacing: 0.5em;
+
+  @media (max-width: 900px) {
+    font-size: 0.8125rem;
+  }
 `;
 
 const RING = { self: '#4dabf7', foe: '#ff6b6b' };
@@ -164,7 +165,7 @@ const GameBoard = ({ self, opponent, lastActions }) => {
   }
 
   return (
-    <div>
+    <div data-testid="pm-board">
       <Grid role="grid" aria-label="棋盤">{cells}</Grid>
       {lastActions?.length > 0 && <Caption>虛線格：上回合起點　紅格：上回合攻擊範圍</Caption>}
     </div>

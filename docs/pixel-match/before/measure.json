@@ -1,0 +1,22 @@
+{
+  "game-1440": {
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "blocks": {}
+  },
+  "game-390": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "blocks": {}
+  },
+  "result-1440": {
+    "scrollWidth": 1440,
+    "innerWidth": 1440,
+    "blocks": {}
+  },
+  "result-390": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "blocks": {}
+  }
+}

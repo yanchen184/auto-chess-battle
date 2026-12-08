@@ -3,22 +3,19 @@ import styled from 'styled-components';
 import PropTypes from 'prop-types';
 
 const Panel = styled.section`
-  background: #1c2230;
-  border: 1px solid #2e3647;
-  border-radius: 14px;
-  padding: 12px 18px 18px;
+  background: #141b29;
+  border: 1px solid #2a3448;
+  border-radius: 12px;
+  padding: 14px 18px 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
 
   @media (max-width: 900px) {
-    gap: 6px;
-    padding: 12px 0 0;
-    background: transparent;
-    border: none;
-    border-top: 1px solid #2e3647;
-    border-radius: 0;
+    gap: 8px;
+    padding: 10px 10px 0;
+    border-radius: 12px;
   }
 `;
 
@@ -41,8 +38,9 @@ const Title = styled.h3`
 `;
 
 const ManaLeft = styled.span`
-  font-size: 1.0625rem;
-  color: #a5d8ff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #4dabf7;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 
@@ -51,28 +49,17 @@ const ManaLeft = styled.span`
   }
 `;
 
-const Divider = styled.hr`
-  border: none;
-  border-top: 1px solid #2e3647;
-  margin: 0;
-
-  @media (max-width: 900px) {
-    display: none;
-  }
-`;
-
 const SubTitle = styled.h4`
   margin: -6px 0 0;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #f1f3f5;
+  color: #f2c14e;
   text-align: left;
 
   @media (max-width: 900px) {
     margin: 0;
     font-size: 0.875rem;
     line-height: 1.2;
-    color: #74c0fc;
   }
 `;
 
@@ -91,14 +78,14 @@ const Card = styled.button`
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
-  align-content: start;
-  gap: 10px;
-  min-height: 117px;
-  padding: 12px 14px;
+  align-content: center;
+  gap: 8px 10px;
+  min-height: 96px;
+  padding: 10px 14px;
   text-align: left;
   color: #f1f3f5;
-  background: ${({ selected }) => (selected ? '#1f3550' : '#252c3b')};
-  border: 2px solid ${({ selected }) => (selected ? '#4dabf7' : '#343c4f')};
+  background: ${({ selected }) => (selected ? '#16263d' : '#1a2232')};
+  border: 2px solid ${({ selected }) => (selected ? '#339af0' : '#2f3a50')};
   border-radius: 10px;
   cursor: pointer;
   font: inherit;
@@ -128,24 +115,32 @@ const Card = styled.button`
 
   @media (max-width: 900px) {
     grid-template-columns: 24px minmax(0, 1fr);
-    gap: 4px 8px;
-    min-height: 0;
-    padding: 6px 10px;
+    gap: 4px 6px;
+    min-height: 60px;
+    padding: 6px 8px;
   }
 `;
 
 const Icon = styled.span`
-  font-size: 2.25rem;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #1f3a5f;
+  font-size: 1.375rem;
   line-height: 1;
-  text-align: center;
 
   @media (max-width: 900px) {
-    font-size: 1.375rem;
+    width: 24px;
+    height: 24px;
+    font-size: 0.875rem;
   }
 `;
 
 const Name = styled.span`
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -160,43 +155,33 @@ const Meta = styled.span`
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 6px 8px;
   align-items: center;
   font-size: 1rem;
 
   @media (max-width: 900px) {
-    gap: 6px;
-    font-size: 0.75rem;
-  }
-`;
-
-const DamageRow = styled.span`
-  grid-column: 1 / -1;
-  font-size: 1rem;
-  color: #ffa8a8;
-
-  @media (max-width: 900px) {
-    font-size: 0.8125rem;
+    gap: 4px;
+    font-size: 0.6875rem;
   }
 `;
 
 const Pill = styled.span`
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: ${({ bg }) => bg};
   color: ${({ fg }) => fg};
   font-weight: ${({ strong }) => (strong ? 700 : 400)};
   white-space: nowrap;
 
   @media (max-width: 900px) {
-    padding: 1px 8px;
+    padding: 1px 5px;
   }
 `;
 
 const Badge = styled.span`
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: 6px;
+  right: 6px;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -213,11 +198,11 @@ const Confirm = styled.button`
   width: 100%;
   margin-top: auto;
   min-height: 60px;
-  border: none;
-  border-radius: 12px;
-  background: ${({ disabled }) => (disabled ? '#3a4256' : '#228be6')};
+  border: 1px solid ${({ disabled }) => (disabled ? '#4a5468' : '#228be6')};
+  border-radius: 10px;
+  background: ${({ disabled }) => (disabled ? '#2a3242' : '#228be6')};
   color: ${({ disabled }) => (disabled ? '#8a93a6' : '#ffffff')};
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 700;
   cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
 
@@ -293,12 +278,11 @@ const CardSelection = ({
   };
 
   return (
-    <Panel aria-label="選牌">
+    <Panel aria-label="選牌" data-testid="pm-cards">
       <Header>
         <Title>已選擇卡牌 ({selectedCards.length}/{maxSelections})</Title>
         <ManaLeft>魔力 {mana - selectedCost} / {mana}</ManaLeft>
       </Header>
-      <Divider />
       <SubTitle>可用卡牌</SubTitle>
       <Grid>
         {availableCards.map((card) => {
@@ -316,10 +300,10 @@ const CardSelection = ({
               <Icon aria-hidden="true">{card.icon}</Icon>
               <Name>{card.name}</Name>
               <Meta>
-                <Pill bg="#1971c2" fg="#fff" strong>魔力 {card.manaCost}</Pill>
+                <Pill bg="#1c64c8" fg="#fff" strong>魔力 {card.manaCost}</Pill>
                 <Pill bg="#343c4f" fg="#ced4da">{TYPE_LABEL[card.type] || card.type}</Pill>
+                {card.type === 'attack' && <Pill bg="#5c1f2b" fg="#ff8fa3" strong>傷害 {card.damage}</Pill>}
               </Meta>
-              {card.type === 'attack' && <DamageRow>傷害 {card.damage}</DamageRow>}
               {order >= 0 && <Badge aria-label={`第 ${order + 1} 張`}>{order + 1}</Badge>}
             </Card>
           );
@@ -329,6 +313,7 @@ const CardSelection = ({
         {hint && <BarHint color={hintColor} role="status">{hint}</BarHint>}
         <Confirm
           type="button"
+          data-testid="pm-confirm"
           onClick={onConfirmSelection}
           disabled={selectedCards.length === 0 || selectionConfirmed}
         >
