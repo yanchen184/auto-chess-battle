@@ -309,7 +309,7 @@ const Overlay = styled.div`
 
 const Dialog = styled.div`
   width: 100%;
-  max-width: 440px;
+  max-width: 450px;
   box-sizing: border-box;
   padding: 32px 32px 28px;
   border-radius: 16px;
@@ -318,8 +318,8 @@ const Dialog = styled.div`
   text-align: center;
 
   @media ${MOBILE} {
-    max-width: 320px;
-    padding: 24px 20px 20px;
+    max-width: 272px;
+    padding: 22px 20px 20px;
   }
   animation: pop 0.2s ease-out;
 
@@ -335,7 +335,7 @@ const Dialog = styled.div`
 
 const DialogTitle = styled.h2`
   margin: 0 0 20px;
-  font-size: 3rem;
+  font-size: 3.5rem;
   font-weight: 800;
   line-height: 1.1;
   color: ${({ color }) => color};
@@ -370,18 +370,18 @@ const Avatar = styled.div`
 
 const Summary = styled.p`
   margin: 0 0 6px;
-  font-size: 1.375rem;
+  font-size: 1.75rem;
   font-weight: 700;
   color: #f1f3f5;
 
   @media ${MOBILE} {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
   }
 `;
 
 const SummaryDetail = styled.p`
   margin: 0 0 24px;
-  font-size: 1rem;
+  font-size: 1.25rem;
   color: #adb5bd;
 
   @media ${MOBILE} {
@@ -397,10 +397,10 @@ const DialogActions = styled.div`
 `;
 
 const PlayAgain = styled(Button)`
-  min-height: 56px;
+  min-height: 58px;
   background: #f2c14e;
   color: #1a1408;
-  font-size: 1.25rem;
+  font-size: 1.625rem;
 
   @media ${MOBILE} {
     min-height: 48px;
@@ -409,11 +409,11 @@ const PlayAgain = styled(Button)`
 `;
 
 const BackHome = styled(Button)`
-  min-height: 56px;
+  min-height: 58px;
   background: transparent;
   border: 1px solid #4a5468;
   color: #e9ecef;
-  font-size: 1.25rem;
+  font-size: 1.625rem;
 
   @media ${MOBILE} {
     min-height: 48px;
@@ -601,7 +601,7 @@ const Game = () => {
       case 'ready':
         if (me && !me.isReady) return { message: '請選擇卡牌並確認', color: '#74c0fc' };
         if (allReady) return { message: '雙方已確認，可以執行回合', color: '#51cf66' };
-        return { message: '等待對手選擇卡牌...', color: '#adb5bd' };
+        return { message: '等待對手選擇卡牌...', color: '#4dabf7' };
       case 'executing':
         return { message: '回合執行中...', color: '#fcc419' };
       case 'finished':
@@ -647,7 +647,7 @@ const Game = () => {
   return (
     <Page>
       <TopBar data-testid="pm-topbar">
-        <Title><span aria-hidden="true">⚔</span>自走棋<TitleSuffix>對戰</TitleSuffix></Title>
+        <Title><span aria-hidden="true">⚔</span><span>自走棋<TitleSuffix>對戰</TitleSuffix></span></Title>
         <RoundPill data-testid="pm-round">第 {round + (finished ? 0 : 1)} 回合</RoundPill>
         <GameCode>
           <CodeLabel>遊戲代碼</CodeLabel>
