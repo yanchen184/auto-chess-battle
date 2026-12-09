@@ -1,5 +1,5 @@
 {
-  "run": "mxeftuir",
+  "run": "mxfyzrib",
   "lobby": {
     "origin": "http://localhost:8897",
     "kind": "fake",
@@ -8,15 +8,15 @@
   "accounts": {
     "ming": {
       "name": "大廳阿明",
-      "email": "ming-mxeftuir@example.test"
+      "email": "ming-mxfyzrib@example.test"
     },
     "hua": {
       "name": "大廳小花",
-      "email": "hua-mxeftuir@example.test"
+      "email": "hua-mxfyzrib@example.test"
     },
     "mallory": {
       "name": "大廳試錯",
-      "email": "mallory-mxeftuir@example.test"
+      "email": "mallory-mxfyzrib@example.test"
     }
   },
   "checks": {
@@ -113,7 +113,7 @@
       "alg": "ES256",
       "iss": "http://localhost:8897",
       "aud": "auto-chess",
-      "jti": "c3a12d16-1fb6-45a5-a725-2e9ed5a742fd",
+      "jti": "3e6986dd-f928-4e72-86f9-f982e8fbd402",
       "ttl": 300,
       "firstUse": 200
     },
@@ -138,55 +138,55 @@
     "db": {
       "lobbyUsers": [
         {
-          "id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
+          "id": "23327534-886f-47eb-b7d1-111b4d827ea4",
           "name": "大廳阿明",
-          "email": "ming-mxeftuir@example.test",
-          "created_utc": "2026-12-08 08:29:02"
+          "email": "ming-mxfyzrib@example.test",
+          "created_utc": "2026-12-09 10:13:17"
         },
         {
-          "id": "7da663ec-f909-4784-b531-0d3f18a97d24",
+          "id": "1ea0d4c7-476a-4fc2-b220-ee2f3b596414",
           "name": "大廳小花",
-          "email": "hua-mxeftuir@example.test",
-          "created_utc": "2026-12-08 08:29:04"
+          "email": "hua-mxfyzrib@example.test",
+          "created_utc": "2026-12-09 10:13:19"
         },
         {
-          "id": "55bd38f9-b136-47ca-a2ef-39da93ce4242",
+          "id": "9c3cd2ea-e6d2-4392-8e5a-119acc996222",
           "name": "大廳試錯",
-          "email": "mallory-mxeftuir@example.test",
-          "created_utc": "2026-12-08 08:29:08"
+          "email": "mallory-mxfyzrib@example.test",
+          "created_utc": "2026-12-09 10:13:22"
         }
       ],
       "games": [
         {
-          "id": "D869mu5Tda",
-          "creator_id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
+          "id": "exdWdguCKt",
+          "creator_id": "23327534-886f-47eb-b7d1-111b4d827ea4",
           "creator_name": "大廳阿明",
           "creator_character": "warrior",
-          "opponent_id": "7da663ec-f909-4784-b531-0d3f18a97d24",
+          "opponent_id": "1ea0d4c7-476a-4fc2-b220-ee2f3b596414",
           "opponent_name": "大廳小花",
           "opponent_character": "mage",
           "status": "finished",
-          "winner": "41ac61d8-d49e-4645-a71f-e59ae620b9d3"
+          "winner": "23327534-886f-47eb-b7d1-111b4d827ea4"
         }
       ],
       "usedTicket": {
-        "jti": "c3a12d16-1fb6-45a5-a725-2e9ed5a742fd",
-        "exp_utc": "2026-12-08 08:34:11"
+        "jti": "3e6986dd-f928-4e72-86f9-f982e8fbd402",
+        "exp_utc": "2026-12-09 10:18:25"
       },
       "room": {
         "status": "finished",
-        "winner": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
+        "winner": "23327534-886f-47eb-b7d1-111b4d827ea4",
         "currentRound": 5,
         "players": [
           {
-            "id": "41ac61d8-d49e-4645-a71f-e59ae620b9d3",
+            "id": "23327534-886f-47eb-b7d1-111b4d827ea4",
             "name": "大廳阿明",
             "character": "warrior",
             "health": 40,
             "isReady": false
           },
           {
-            "id": "7da663ec-f909-4784-b531-0d3f18a97d24",
+            "id": "1ea0d4c7-476a-4fc2-b220-ee2f3b596414",
             "name": "大廳小花",
             "character": "mage",
             "health": 0,
@@ -196,6 +196,6 @@
       }
     }
   },
-  "gameId": "D869mu5Tda",
+  "gameId": "exdWdguCKt",
   "pageErrors": []
 }
