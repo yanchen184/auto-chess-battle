@@ -37,7 +37,7 @@ describe('角色與卡牌', () => {
     expect(getCharacterById('rogue').cardPool).toEqual(expect.arrayContaining(drawn));
   });
 
-  test('RULE-G1 缺口：說明寫抽 10 張，實際 8、8、9 張', () => {
+  test('RULE-12 每回合拿到整個卡池：戰士 8、法師 8、盜賊 9 張（原 RULE-G1）', () => {
     const counts = ['warrior', 'mage', 'rogue'].map((id) => drawCardsForPlayer(id, 10).length);
     expect(counts).toEqual([8, 8, 9]);
   });
@@ -94,8 +94,8 @@ describe('移動與攻擊範圍', () => {
     expect(bash).toEqual([expect.objectContaining({ x: 2, y: 2, hit: true })]);
   });
 
-  test('RULE-G4 缺口：毒襲說明寫前方兩格，3×3 圖形中心是自己，只涵蓋自己所在格與前方一格', () => {
-    expect(getCardById('attack_poison_strike').description).toBe('對前方兩格造成傷害');
+  test('RULE-11 毒襲打前方一格與自己所在格，說明與範圍一致（原 RULE-G4）', () => {
+    expect(getCardById('attack_poison_strike').description).toBe('對正前方一格與自己所在格造成傷害');
     expect(hits('attack_poison_strike', 1).sort()).toEqual(['2,2', '3,2']);
     expect(hits('attack_poison_strike', 2).sort()).toEqual(['1,2', '2,2']);
     // 冰霜新星「周圍所有格子」與刀扇的圖形中心為 0，表示中心是自己所在格

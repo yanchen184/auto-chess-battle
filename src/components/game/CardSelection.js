@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import PropTypes from 'prop-types';
+import { cardIconForSeat } from '../../utils/facingDisplay';
 
 const Panel = styled.section`
   background: #141b29;
@@ -268,6 +269,7 @@ const CardSelection = ({
   onConfirmSelection,
   selectionConfirmed,
   player,
+  seat,
   maxSelections,
   hint,
   hintColor
@@ -302,7 +304,7 @@ const CardSelection = ({
               onClick={() => onSelectCard(card)}
               title={card.description}
             >
-              <Icon aria-hidden="true">{card.icon}</Icon>
+              <Icon aria-hidden="true">{cardIconForSeat(card, seat)}</Icon>
               <Name>{card.name}</Name>
               <Meta>
                 <Pill bg="#1c64c8" fg="#fff" strong>魔力 {card.manaCost}</Pill>
@@ -336,6 +338,7 @@ CardSelection.propTypes = {
   onConfirmSelection: PropTypes.func.isRequired,
   selectionConfirmed: PropTypes.bool,
   player: PropTypes.object,
+  seat: PropTypes.number,
   maxSelections: PropTypes.number,
   hint: PropTypes.string,
   hintColor: PropTypes.string
@@ -344,6 +347,7 @@ CardSelection.propTypes = {
 CardSelection.defaultProps = {
   selectionConfirmed: false,
   player: null,
+  seat: 1,
   maxSelections: 3,
   hint: '',
   hintColor: '#4dabf7'

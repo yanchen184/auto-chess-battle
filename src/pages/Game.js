@@ -699,6 +699,7 @@ const Game = () => {
               onConfirmSelection={handleConfirmSelection}
               selectionConfirmed={me.isReady}
               player={me}
+              seat={me.seat}
               maxSelections={3}
               hint={hintInCards ? statusInfo.message : ''}
               hintColor={statusInfo.color}
