@@ -213,7 +213,7 @@ const AttackCards = {
     id: 'attack_poison_strike',
     name: '毒襲',
     type: 'attack',
-    description: '對前方兩格造成傷害',
+    description: '對正前方一格與自己所在格造成傷害',
     manaCost: 30,
     damage: 30,
     pattern: [
