@@ -1,0 +1,92 @@
+{
+  "startedAt": "2026-12-21T04:47:53.460Z",
+  "lobby": "https://game.yanchen.app",
+  "game": "https://autochess.yanchen.app",
+  "engines": [
+    {
+      "engine": "chromium",
+      "white": {
+        "lobbyA": false,
+        "lobbyB": false,
+        "gameA": false,
+        "gameB": false,
+        "resultA": false,
+        "resultB": false
+      },
+      "overflowB": {
+        "lobby": false,
+        "game": false,
+        "result": false
+      },
+      "rounds": 5,
+      "buildCommit": "6459ff5c6e61a23cc65b00de2d733c538cfe5ff3",
+      "resultA": "勝利！",
+      "resultB": "失敗！",
+      "passed": true,
+      "version": "159.0.8154.6",
+      "issues": {
+        "console": [],
+        "pageerror": [],
+        "requestfailed": [],
+        "http": []
+      }
+    },
+    {
+      "engine": "firefox",
+      "white": {
+        "lobbyA": false,
+        "lobbyB": false,
+        "gameA": false,
+        "gameB": false,
+        "resultA": false,
+        "resultB": false
+      },
+      "overflowB": {
+        "lobby": false,
+        "game": false,
+        "result": false
+      },
+      "rounds": 5,
+      "buildCommit": "6459ff5c6e61a23cc65b00de2d733c538cfe5ff3",
+      "resultA": "勝利！",
+      "resultB": "失敗！",
+      "passed": true,
+      "version": "159.0",
+      "issues": {
+        "console": [],
+        "pageerror": [],
+        "requestfailed": [],
+        "http": []
+      }
+    },
+    {
+      "engine": "webkit",
+      "white": {
+        "lobbyA": false,
+        "lobbyB": false,
+        "gameA": false,
+        "gameB": false,
+        "resultA": false,
+        "resultB": false
+      },
+      "overflowB": {
+        "lobby": false,
+        "game": false,
+        "result": false
+      },
+      "rounds": 5,
+      "buildCommit": "6459ff5c6e61a23cc65b00de2d733c538cfe5ff3",
+      "resultA": "勝利！",
+      "resultB": "失敗！",
+      "passed": true,
+      "version": "27.2",
+      "issues": {
+        "console": [],
+        "pageerror": [],
+        "requestfailed": [],
+        "http": []
+      }
+    }
+  ],
+  "finishedAt": "2026-12-21T04:48:46.633Z"
+}

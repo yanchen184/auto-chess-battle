@@ -56,6 +56,7 @@ repo SHALL 提交與 `package.json` 同步的完整鎖檔，讓乾淨副本可�
 | 部署 | `npm run deploy` 對 `autochess.yanchen.app` | 見 `docs/lobby-sso.md` |
 | 本機端到端 | `npm run test:lobby` | 通過 |
 | 正式環境端到端 | `tests/production/acceptance.mjs`、`tests/production/card-entry.mjs` | 2026-12-08 通過，結果見 `docs/lobby-sso.md` |
-| 三引擎正式站對局、圖示、版本識別 | `tests/production/live-play.mjs`，`docs/screenshots/production/live-2026-12-21/` | 見該目錄 `report.json` |
+| 三引擎正式站對局、圖示、版本識別 | `tests/production/live-play.mjs`，`docs/screenshots/production/live-2026-12-21/` | 2026-12-21 對 6459ff5 三引擎通過，見該目錄 `report.json` |
+| 驗收影片 | `tests/production/video.mjs` 錄影、`tests/production/video-compose.mjs` 合成，輸出 `public/media/auto-chess-acceptance.mp4`、`public/media/auto-chess-promo.mp4` | 2026-12-21 對 6459ff5 重錄 |
 
 - 2026-12-08 與 2026-12-21 `gh secret list` 沒有 `CLOUDFLARE_API_TOKEN`，推送 main 時 `deploy.yml` 只建置；正式部署在本機執行 `npm run deploy`。

@@ -1,0 +1,64 @@
+{
+  "game-390": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "blocks": {
+      "pm-topbar": {
+        "x": 12,
+        "y": 4,
+        "w": 366,
+        "h": 51,
+        "fontSize": 16
+      },
+      "pm-round": {
+        "x": 133,
+        "y": 16,
+        "w": 86,
+        "h": 28,
+        "fontSize": 15
+      },
+      "pm-hud-self": {
+        "x": 12,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-hud-foe": {
+        "x": 201,
+        "y": 65,
+        "w": 177,
+        "h": 122,
+        "fontSize": 16
+      },
+      "pm-board": {
+        "x": 21,
+        "y": 199,
+        "w": 348,
+        "h": 375,
+        "fontSize": 16
+      },
+      "pm-cards": {
+        "x": 12,
+        "y": 586,
+        "w": 366,
+        "h": 437,
+        "fontSize": 16
+      },
+      "pm-confirm": {
+        "x": 23,
+        "y": 786,
+        "w": 344,
+        "h": 50,
+        "fontSize": 20
+      },
+      "pm-log": {
+        "x": 12,
+        "y": 1035,
+        "w": 366,
+        "h": 54,
+        "fontSize": 16
+      }
+    }
+  }
+}
