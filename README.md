@@ -1,6 +1,15 @@
 # 自走棋對戰遊戲
 
-> 已停止維護（2026-12-21）
+> 已停止維護（2026-12-21）。網站已撤下、repo 已封存。
+>
+> | 資源 | 狀態 |
+> |------|------|
+> | Worker `auto-chess` | 保留（`workers_dev = false`） |
+> | 自訂網域 `autochess.yanchen.app` | 已移除 |
+> | Durable Objects `auto-chess_GameRoom`、`auto-chess_Directory` | 保留，資料未刪 |
+> | GitHub Actions（CI、Deploy） | 已停用（`gh workflow disable`）；repo 沒有 `CLOUDFLARE_API_TOKEN` secret，Deploy 本來就只建置不部署 |
+>
+> 恢復：`gh repo unarchive yanchen184/auto-chess-battle --yes`，再於 repo 根目錄 `npm ci && (cd server && npm ci) && npm run deploy`（`server/wrangler.toml` 的 custom domain 會重新綁上 `autochess.yanchen.app`）。
 
 雙人線上自走棋。用遊戲王大廳帳號登入，對局由 Cloudflare Worker 判定。
 
