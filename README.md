@@ -1,5 +1,7 @@
 # 自走棋對戰遊戲
 
+> 已停止維護（2026-12-21）
+
 雙人線上自走棋。用遊戲王大廳帳號登入，對局由 Cloudflare Worker 判定。
 
 瀏覽器 →（大廳 SDK 取票證）→ `autochess.yanchen.app/api/*`（Worker 驗票）→ Durable Object `GameRoom`（對局）／`Directory`（用過的票證、對局目錄）
