@@ -27,13 +27,13 @@ const OUT = args.out;
 const accounts = JSON.parse(readFileSync(args.accounts, 'utf8'));
 const SECRETS = [accounts.a.name, accounts.a.email, accounts.b.name, accounts.b.email].filter(Boolean);
 
-/** 5 回合劇本：selfPlay 前瞻 bot（seed 18）打出的戰士對法師，戰士剩 25 生命獲勝 */
+/** 5 回合劇本：戰士對法師，戰士剩 50 生命獲勝（前三回合取自 selfPlay 前瞻 bot seed 18） */
 const ROUNDS = [
   { a: ['前進2格', '橫掃'], b: ['火球術', '冰霜新星', '閃電鏈'] },
   { a: ['前進1格', '橫掃', '猛擊'], b: ['前進1格', '隕石術'] },
   { a: ['左移1格', '直線斬擊', '猛擊'], b: ['前進1格', '隕石術'] },
-  { a: ['後退1格', '橫掃'], b: ['右移1格', '冰霜新星'] },
-  { a: ['猛擊'], b: ['隕石術'] },
+  { a: ['後退1格', '猛擊'], b: ['右移1格', '冰霜新星'] },
+  { a: ['猛擊', '橫掃'], b: ['隕石術'] },
 ];
 
 const PACE = { cursor: 650, beforeClick: 250, afterClick: 700, read: 1600 };

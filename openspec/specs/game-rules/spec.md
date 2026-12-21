@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: 角色與卡池
-系統 SHALL 提供戰士（生命 180／魔力 80）、法師（130／120）、盜賊（140／100），並從各自的卡池抽出不重複的卡。數值以 `src/models/characters.js` 為準。
+系統 SHALL 提供戰士（生命 190／魔力 80）、法師（150／120）、盜賊（140／100），並從各自的卡池抽出不重複的卡。數值以 `src/models/characters.js` 為準；隕石術傷害 40、魔力 65（`src/models/cards.js`）。數值依自對打結果調整，過程見 `openspec/baseline-report.md`。
 
 #### Scenario: 角色數值（RULE-01）
 - **WHEN** 讀取角色清單
