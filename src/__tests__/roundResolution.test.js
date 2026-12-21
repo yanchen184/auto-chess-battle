@@ -19,9 +19,9 @@ describe('回合結算', () => {
       alice({ position: { x: 1, y: 2 }, mana: 40, selectedCards: ['attack_straight_line', 'move_forward_1'] }),
       bob({ position: { x: 3, y: 2 } })
     ]);
-    // 40 − 10 − 25 = 5，回合結束回復 floor(80 / 2) = 40；法師 130 − 30 = 100
+    // 40 − 10 − 25 = 5，回合結束回復 floor(80 / 2) = 40；法師 150 − 30 = 120
     expect(result.players.alice).toMatchObject({ position: { x: 2, y: 2 }, mana: 45 });
-    expect(result.players.bob.health).toBe(100);
+    expect(result.players.bob.health).toBe(120);
   });
 
   test('ROUND-02 回合結束後移除選牌、清除準備狀態，回合數加 1', () => {
@@ -65,7 +65,7 @@ describe('回合結算', () => {
     ]);
     expect(result.players.alice.position).toEqual({ x: 3, y: 2 });
     expect(result.players.alice.mana).toBe(80);
-    expect(result.players.alice.health).toBe(160);
+    expect(result.players.alice.health).toBe(170);
     expect(result.moveHistory[0].actions.filter((a) => a.type === 'move')).toEqual([]);
   });
 
@@ -128,7 +128,7 @@ describe('回合結算', () => {
       expect.objectContaining({ x: 3, y: 2, hit: true }),
       expect.objectContaining({ x: 2, y: 2, hit: false })
     ]);
-    expect(result.players.alice.health).toBe(180);
+    expect(result.players.alice.health).toBe(190);
   });
 });
 

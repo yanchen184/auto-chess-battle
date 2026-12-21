@@ -100,6 +100,10 @@
 - **WHEN** 以 390×844 手機情境（chromium、webkit 加 isMobile）從大廳卡片進入、加入對局並打到終局
 - **THEN** 首頁、第 3 回合與結束畫面的 `innerWidth` 與 `scrollWidth` 都不超過 390
 
+#### Scenario: 已確認列不蓋卡牌（live-play.mjs）
+- **WHEN** 390×844 手機視窗按下「確認選擇」後
+- **THEN** 確認列改回一般排版、排在卡牌之後（`src/components/game/CardSelection.js` 的 `ConfirmBar`，已確認時 `position: static`），捲到頂時沒有任何卡牌與確認列重疊
+
 ### Requirement: 對局頁視覺對齊
 對局頁與結束畫面 SHALL 依 `docs/pixel-match/targets/` 排版：寬度大於 900px 時兩欄，右欄 565px 放選牌與戰鬥紀錄（`src/pages/Game.js:201`），棋盤格 99px（`src/components/game/GameBoard.js:10`）；900px 以下單欄。結束畫面顯示勝負、勝者頭像、狀態訊息與「第 N 回合結束」，桌機另加剩餘生命（`src/pages/Game.js:626`），兩個按鈕直排。
 
@@ -116,5 +120,6 @@
 | 桌機 1440 與手機 390 從大廳登入打完一場 | `tests/lobby/roundtrip.ui.mjs`，`docs/screenshots/lobby-sso/` | 通過 |
 | 對局頁視覺對齊 | `tests/production/pixelmatch.mjs`，`docs/pixel-match/diff-table.md` | 通過 |
 | 手機無水平溢出 | `tests/production/live-play.mjs` | 見 `docs/screenshots/production/live-2026-12-21/report.json` |
+| 已確認列不蓋卡牌 | `tests/production/live-play.mjs` 的 `confirmBarCoversCards` | 見 `docs/screenshots/production/live-2026-12-21-balance/report.json` |
 
 - 讀碼得出、未實測：紀錄頁的熱門卡牌仍是固定資料。

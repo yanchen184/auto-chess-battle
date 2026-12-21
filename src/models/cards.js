@@ -202,7 +202,7 @@ const AttackCards = {
     type: 'attack',
     description: '召喚隕石，造成大範圍傷害',
     manaCost: 65,
-    damage: 45,
+    damage: 40,
     pattern: [
       [1, 1, 1],
       [1, 1, 1],

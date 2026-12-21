@@ -229,10 +229,10 @@ const ConfirmBar = styled.div`
     display: flex;
     flex-direction: column;
     gap: 8px;
-    position: sticky;
+    position: ${({ $confirmed }) => ($confirmed ? 'static' : 'sticky')};
     bottom: 0;
-    margin: 0 -12px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    margin: 0 -10px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
     background: rgba(20, 26, 38, 0.94);
     backdrop-filter: blur(8px);
     border-top: 1px solid #2e3647;
@@ -316,7 +316,7 @@ const CardSelection = ({
           );
         })}
       </Grid>
-      <ConfirmBar>
+      <ConfirmBar $confirmed={selectionConfirmed} data-testid="pm-confirm-bar">
         {hint && <BarHint color={hintColor} role="status">{hint}</BarHint>}
         <Confirm
           type="button"

@@ -34,7 +34,7 @@ describe('建立與加入', () => {
     const game = startedGame();
     assert.equal(game.status, 'ready');
     assert.equal(game.opponentId, 'bob');
-    assert.deepEqual([game.players.alice.seat, game.players.alice.position, game.players.alice.health], [1, { x: 0, y: 2 }, 180]);
+    assert.deepEqual([game.players.alice.seat, game.players.alice.position, game.players.alice.health], [1, { x: 0, y: 2 }, 190]);
     assert.deepEqual([game.players.bob.seat, game.players.bob.position, game.players.bob.mana], [2, { x: 4, y: 2 }, 120]);
   });
 
@@ -98,42 +98,52 @@ describe('結算', () => {
     let game = playRound(startedGame(), ['move_forward_1'], ['move_forward_1']).state;
     game = playRound(game, ['move_forward_1', 'attack_bash'], ['attack_fireball']).state;
     assert.deepEqual(game.players.alice.position, { x: 2, y: 2 });
-    assert.deepEqual([game.players.alice.health, game.players.alice.mana], [145, 80]);
-    assert.deepEqual([game.players.bob.health, game.players.bob.mana], [90, 120]);
+    assert.deepEqual([game.players.alice.health, game.players.alice.mana], [155, 80]);
+    assert.deepEqual([game.players.bob.health, game.players.bob.mana], [110, 120]);
     game = playRound(game, ['attack_bash'], ['attack_fireball']).state;
     game = playRound(game, ['attack_bash'], ['attack_fireball']).state;
-    assert.deepEqual([game.players.alice.health, game.players.bob.health], [75, 10]);
+    assert.deepEqual([game.players.alice.health, game.players.bob.health], [85, 30]);
 
     const final = playRound(game, ['attack_bash'], ['attack_fireball']);
     assert.equal(final.isGameOver, true);
     assert.equal(final.state.status, 'finished');
     assert.equal(final.state.winner, 'alice');
     assert.equal(final.state.currentRound, 5);
-    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [40, 0]);
+    assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [50, 0]);
     fails(() => submitCards(final.state, {}, 'alice', ['attack_bash']), 409, '目前不能選牌');
     fails(() => executeRound(final.state, {}, 'alice'), 409, '回合已在執行或遊戲已結束');
     assert.equal(summarize(final.state).winner, 'alice');
   });
 
-  /** 打完三回合：alice 20 生命、bob 50 生命，雙方都在彼此攻擊範圍內 */
+  /** 打完三回合：alice 40 生命、bob 70 生命，雙方都在彼此攻擊範圍內 */
   const nearDeath = () => {
     let game = playRound(startedGame(), ['move_forward_1'], ['move_forward_1']).state;
     game = playRound(game, ['move_forward_1', 'attack_bash'], ['attack_meteor', 'attack_fireball']).state;
     game = playRound(game, ['attack_bash'], ['attack_meteor', 'attack_fireball']).state;
-    assert.deepEqual([game.players.alice.health, game.players.bob.health], [20, 50]);
+    assert.deepEqual([game.players.alice.health, game.players.bob.health], [40, 70]);
     return game;
   };
 
   it('雙方同時歸零時，該回合造成傷害較多的一方獲勝', () => {
-    const final = playRound(nearDeath(), ['attack_bash', 'attack_straight_line', 'attack_sweep'], ['attack_fireball']);
+    const final = playRound(nearDeath(), ['attack_bash', 'attack_straight_line', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
     assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [0, 0]);
     assert.equal(final.state.status, 'finished');
     assert.equal(final.winner, 'alice');
     assert.equal(summarize(final.state).winner, 'alice');
   });
 
+  /** 把雙方生命改成指定值，讓同傷害平手不受角色血量影響 */
+  const withHealth = (game, alice, bob) => ({
+    ...game,
+    players: {
+      ...game.players,
+      alice: { ...game.players.alice, health: alice },
+      bob: { ...game.players.bob, health: bob }
+    }
+  });
+
   it('雙方同時歸零且造成傷害相同為平手', () => {
-    const final = playRound(nearDeath(), ['attack_bash', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
+    const final = playRound(withHealth(nearDeath(), 20, 50), ['attack_bash', 'attack_sweep'], ['attack_fireball', 'attack_lightning']);
     assert.deepEqual([final.state.players.alice.health, final.state.players.bob.health], [0, 0]);
     assert.equal(final.state.status, 'finished');
     assert.equal(final.winner, null);

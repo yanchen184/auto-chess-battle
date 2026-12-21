@@ -35,8 +35,8 @@ const ROUNDS = [
   { a: ['前進2格', '橫掃'], b: ['火球術', '冰霜新星', '閃電鏈'] },
   { a: ['前進1格', '橫掃', '猛擊'], b: ['前進1格', '隕石術'] },
   { a: ['左移1格', '直線斬擊', '猛擊'], b: ['前進1格', '隕石術'] },
-  { a: ['後退1格', '橫掃'], b: ['右移1格', '冰霜新星'] },
-  { a: ['猛擊'], b: ['隕石術'] },
+  { a: ['後退1格', '猛擊'], b: ['右移1格', '冰霜新星'] },
+  { a: ['猛擊', '橫掃'], b: ['隕石術'] },
 ];
 
 /** 帳號文字所在元素與帳密輸入框一律模糊 */
@@ -95,6 +95,19 @@ function watch(page, player, issues) {
 /** 手機視窗是否被內容撐寬（isMobile 下 innerWidth 會跟著內容變寬） */
 async function overflow(page) {
   return page.evaluate((width) => Math.max(window.innerWidth, document.documentElement.scrollWidth) > width, MOBILE.width);
+}
+
+/** 捲到頂（與截圖同一位置）時，確認列是否蓋住任何一張卡牌 */
+async function confirmBarCoversCards(page) {
+  return page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const bar = document.querySelector('[data-testid="pm-confirm-bar"]')?.getBoundingClientRect();
+    if (!bar) return false;
+    return [...document.querySelectorAll('[data-testid="pm-cards"] button[aria-pressed]')].some((card) => {
+      const r = card.getBoundingClientRect();
+      return r.bottom > bar.top && r.top < bar.bottom && r.right > bar.left && r.left < bar.right;
+    });
+  });
 }
 
 /** 白畫面：#root 沒有可見內容 */
@@ -186,6 +199,7 @@ async function playMatch(browser, engine, dir, issues) {
         result.white.gameB = await whiteScreen(b);
         await capture(a, dir, 'game-1440');
         result.overflowB.game = await overflow(b);
+        result.confirmBarCoversCards = await confirmBarCoversCards(b);
         await capture(b, dir, 'game-390');
       }
       await expect(a.getByText('雙方已確認，可以執行回合')).toBeVisible({ timeout: 20000 });
@@ -206,7 +220,8 @@ async function playMatch(browser, engine, dir, issues) {
     await capture(a, dir, 'result-1440');
     await capture(b, dir, 'result-390');
     const bad = [...Object.entries(result.white).filter(([, v]) => v).map(([k]) => `白畫面 ${k}`),
-      ...Object.entries(result.overflowB).filter(([, v]) => v).map(([k]) => `390 水平溢出 ${k}`)];
+      ...Object.entries(result.overflowB).filter(([, v]) => v).map(([k]) => `390 水平溢出 ${k}`),
+      ...(result.confirmBarCoversCards ? ['390 已確認列蓋住卡牌'] : [])];
     if (bad.length) throw new Error(bad.join('、'));
     result.passed = true;
   } catch (error) {
