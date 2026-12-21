@@ -33,6 +33,7 @@ const FormContainer = styled.div`
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
   width: 100%;
   max-width: 500px;
+  box-sizing: border-box;
   margin-top: 20px;
 `;
 
@@ -55,6 +56,7 @@ const Label = styled.label`
 
 const Input = styled.input`
   width: 100%;
+  box-sizing: border-box;
   padding: 12px;
   border-radius: 5px;
   border: 1px solid #4a4a4a;

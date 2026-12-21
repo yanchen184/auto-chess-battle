@@ -22,7 +22,7 @@
     "test:server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-reporter=spec \"server/test/*.test.js\"",
     "test:lobby": "playwright test --config tests/lobby/playwright.config.mjs",
     "eject": "react-scripts eject",
-    "deploy": "npm run build && cd server && npx wrangler@4.171.1 deploy"
+    "deploy": "node scripts/deploy.mjs"
   },
   "eslintConfig": {
     "extends": [

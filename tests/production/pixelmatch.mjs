@@ -1,17 +1,18 @@
 /**
  * 正式環境 pixel-match 取景：兩位玩家從 game.yanchen.app 大廳登入進自走棋，打完 5 回合。
- * 進入自走棋大廳時截 A（1440）與 B（390 手機）的大廳畫面；第 3 回合玩家 A（戰士）確認出牌後，截 A 的 1440×900 與縮成 390×844 的對局畫面；結算時截 A（1440）與 B（390 手機）。
+ * 預設：A 用 1440 桌機、B 用 390 手機。進入自走棋大廳時截 A（lobby-1440）與 B（lobby-390）；第 3 回合 A（戰士）確認出牌後截 game-1440；結算時截 A（result-1440）與 B（result-390）。
+ * --a-mobile：A 改用 390 手機情境（isMobile、觸控），只在第 3 回合 A 確認出牌後截 game-390（與目標稿同為戰士視角）。
  * 帳號暱稱與信箱在截圖前一律模糊，截圖前檢查畫面上沒有未模糊的帳號文字。
  *
- *   node tests/production/pixelmatch.mjs --accounts <帳號 JSON> --out <輸出目錄>
+ *   node tests/production/pixelmatch.mjs --accounts <帳號 JSON> --out <輸出目錄> [--a-mobile]
  *
- * 輸出：lobby-1440.png、lobby-390.png、game-1440.png、game-390.png、result-1440.png、result-390.png 與 measure.json（各區塊 boundingBox、字級、水平溢出）。
+ * 輸出：預設 lobby-1440.png、lobby-390.png、game-1440.png、result-1440.png、result-390.png；--a-mobile 輸出 game-390.png；以及 measure-<模式>.json（各區塊 boundingBox、字級、水平溢出）。
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 
-const { values: args } = parseArgs({ options: { accounts: { type: 'string' }, out: { type: 'string' } } });
+const { values: args } = parseArgs({ options: { accounts: { type: 'string' }, out: { type: 'string' }, 'a-mobile': { type: 'boolean', default: false } } });
 if (!args.accounts || !args.out) {
   console.error('用法：node tests/production/pixelmatch.mjs --accounts <帳號 JSON> --out <輸出目錄>');
   process.exit(2);
@@ -20,6 +21,7 @@ if (!args.accounts || !args.out) {
 const LOBBY = 'https://game.yanchen.app';
 const LOGIN_PAGE = /\/login(\.html)?$/;
 const OUT = args.out;
+const A_MOBILE = args['a-mobile'];
 const accounts = JSON.parse(readFileSync(args.accounts, 'utf8'));
 const SECRETS = [accounts.a.name, accounts.a.email, accounts.b.name, accounts.b.email].filter(Boolean);
 const DESKTOP = { width: 1440, height: 900 };
@@ -124,9 +126,9 @@ async function playCards(page, names) {
 }
 
 async function run(browser) {
-  const ctxA = await newPlayer(browser, false);
+  const ctxA = await newPlayer(browser, A_MOBILE);
   const a = await loginAndEnter(ctxA, accounts.a);
-  await capture(a, 'lobby-1440');
+  if (!A_MOBILE) await capture(a, 'lobby-1440');
   await a.getByRole('button', { name: '創建新遊戲' }).click();
   await a.getByText('戰士', { exact: true }).first().click();
   await a.getByRole('button', { name: '創建新遊戲' }).click();
@@ -135,7 +137,7 @@ async function run(browser) {
 
   const ctxB = await newPlayer(browser, true);
   const b = await loginAndEnter(ctxB, accounts.b);
-  await capture(b, 'lobby-390');
+  if (!A_MOBILE) await capture(b, 'lobby-390');
   await b.locator('#gameId').fill(gameId);
   await b.getByRole('button', { name: '加入遊戲' }).click();
   await b.getByText('法師', { exact: true }).first().click();
@@ -144,12 +146,7 @@ async function run(browser) {
 
   for (const [index, round] of ROUNDS.entries()) {
     await playCards(a, round.a);
-    if (index === 2) {
-      await capture(a, 'game-1440');
-      await a.setViewportSize(MOBILE);
-      await capture(a, 'game-390');
-      await a.setViewportSize(DESKTOP);
-    }
+    if (index === 2) await capture(a, A_MOBILE ? 'game-390' : 'game-1440');
     await playCards(b, round.b);
     await expect(a.getByText('雙方已確認，可以執行回合')).toBeVisible({ timeout: 20000 });
     await a.getByRole('button', { name: '執行回合' }).click();
@@ -160,8 +157,10 @@ async function run(browser) {
   }
   await expect(a.getByText('勝利！')).toBeVisible({ timeout: 30000 });
   await expect(b.getByText('失敗！')).toBeVisible({ timeout: 30000 });
-  await capture(a, 'result-1440');
-  await capture(b, 'result-390');
+  if (!A_MOBILE) {
+    await capture(a, 'result-1440');
+    await capture(b, 'result-390');
+  }
   for (const ctx of [ctxA, ctxB]) await ctx.close();
 }
 
@@ -169,7 +168,7 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   await run(browser);
-  writeFileSync(`${OUT}/measure.json`, `${JSON.stringify(measure, null, 2)}\n`);
+  writeFileSync(`${OUT}/measure-${A_MOBILE ? 'a-mobile' : 'default'}.json`, `${JSON.stringify(measure, null, 2)}\n`);
   console.log(`取景完成：${OUT}`);
 } catch (error) {
   console.error(error);
