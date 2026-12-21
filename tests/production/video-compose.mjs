@@ -22,6 +22,7 @@ const BUILD = `${OUT}/build`;
 mkdirSync(BUILD, { recursive: true });
 
 const timeline = JSON.parse(readFileSync(`${TAKE}/timeline.json`, 'utf8'));
+const takeDate = new Date(new Date(timeline.startedAt).getTime() + 8 * 3600e3).toISOString().slice(0, 10);
 const seg = (who, role) => timeline.segments.find((s) => s.who === who && s.role === role);
 /** 找 after 之後第一個符合的事件；同一組出牌可能在不同回合重複出現，所以回合內事件要帶 after */
 const ev = (who, label, after = 0) => {
@@ -91,7 +92,7 @@ function captionBar(title, sub) {
   return `<div style="position:absolute;left:0;top:0;width:${W}px;height:116px;background:linear-gradient(#141b29,#101622);border-bottom:2px solid #273249"></div>
   <div style="position:absolute;left:32px;top:14px;font-size:46px;font-weight:800;letter-spacing:1px">${title}</div>
   <div style="position:absolute;left:34px;top:72px;font-size:27px;color:#aab4c5">${sub}</div>
-  <div style="position:absolute;right:32px;top:20px;text-align:right;font-size:24px;line-height:1.5;color:#7f8aa0">正式環境實錄 ・ 2026-12-08<br>autochess.yanchen.app</div>`;
+  <div style="position:absolute;right:32px;top:20px;text-align:right;font-size:24px;line-height:1.5;color:#7f8aa0">正式環境實錄 ・ ${takeDate}<br>autochess.yanchen.app</div>`;
 }
 
 function titleCard(title, sub, note, { dim = 0.82 } = {}) {
@@ -141,7 +142,7 @@ async function buildAcceptance() {
   const cues = acceptCaptions(S0, END);
   const TITLE_MS = 2200;
   const pngs = [{ file: 'acc-bg.png', html: acceptBackground() }];
-  pngs.push({ file: 'acc-title.png', html: captionBar('自走棋 正式環境驗收', '兩位玩家從大廳登入 → 建局、加入 → 打 5 回合 → 結算') + titleCard('自走棋', '正式環境驗收', '2026-12-08 ・ 兩位真實玩家 ・ 一局打到結算') });
+  pngs.push({ file: 'acc-title.png', html: captionBar('自走棋 正式環境驗收', '兩位玩家從大廳登入 → 建局、加入 → 打 5 回合 → 結算') + titleCard('自走棋', '正式環境驗收', `${takeDate} ・ 兩位真實玩家 ・ 一局打到結算`) });
   cues.forEach(([, , title, sub], i) => pngs.push({ file: `acc-cap-${i}.png`, html: captionBar(title, sub) }));
   await renderPngs(pngs);
 
